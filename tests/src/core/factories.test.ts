@@ -10,7 +10,7 @@ import { createForm } from '@orkestrel/form'
 import { describe, expect, it } from 'vitest'
 
 describe('core factories', () => {
-	it('createPrompt forwards hooks and the timer seam to a working broker', async () => {
+	it('creates a working broker forwarding hooks and the timer seam with createPrompt', async () => {
 		const timer = createManualTimer()
 		const pending: string[] = []
 		const prompt = createPrompt({
@@ -26,7 +26,7 @@ describe('core factories', () => {
 		expect(await form.answer).toEqual({ name: 'Ada' })
 	})
 
-	it('createPromptClient returns a disconnected client with the supplied URL', () => {
+	it('returns a disconnected client with the supplied URL from createPromptClient', () => {
 		const terminal = createRecordingTerminal()
 		const client = createPromptClient({ url: 'http://localhost/prompts', terminal })
 		expect(client.url).toBe('http://localhost/prompts')
@@ -34,7 +34,7 @@ describe('core factories', () => {
 		client.destroy()
 	})
 
-	it('createTerminalManager returns a working registry', () => {
+	it('returns a working registry from createTerminalManager', () => {
 		const manager = createTerminalManager()
 		const broker = manager.add('agent')
 		expect(broker).toBe(manager.terminal('agent'))
@@ -44,7 +44,7 @@ describe('core factories', () => {
 		manager.destroy()
 	})
 
-	it('store factories return working independent implementations', async () => {
+	it('returns working independent store implementations from store factories', async () => {
 		for (const store of [createMemoryTerminalStore(), createDatabaseTerminalStore()]) {
 			await store.set({ id: 'agent', timeout: 20 })
 			expect(await store.get('agent')).toEqual({ id: 'agent', timeout: 20 })

@@ -218,7 +218,7 @@ describe('TerminalManager', () => {
 		manager.destroy()
 	})
 
-	it('destroy abandons every ask and permanently refuses new registry work', async () => {
+	it('abandons every ask and permanently refuses later registry work on destroy', async () => {
 		const manager = createTerminalManager()
 		manager.add('agent')
 		const forms = [createTerminalTextForm('a'), createTerminalTextForm('b')]
@@ -235,7 +235,7 @@ describe('TerminalManager', () => {
 		await expect(manager.open('later')).rejects.toMatchObject({ code: 'DESTROYED' })
 	})
 
-	it('does not retain a ghost edge when a pending listener answers synchronously', async () => {
+	it('omits any ghost edge when a pending listener answers synchronously', async () => {
 		const manager = createTerminalManager()
 		manager.add('a')
 		manager.add('b')

@@ -13,13 +13,13 @@ import { describe, expect, it } from 'vitest'
 // then adds the twin-specific read-boundary guard on an off-shape stored row.
 
 describe('DatabaseTerminalStore', () => {
-	it.each(TERMINAL_STORE_SCENARIOS)('$label', async (scenario) => {
+	it.for(TERMINAL_STORE_SCENARIOS)('passes shared store scenario $label', async (scenario) => {
 		expect(await scenario.act(createTerminalDatabaseStore())).toEqual(scenario.expected)
 	})
 })
 
 describe('DatabaseTerminalStore — read-boundary guard', () => {
-	it('an off-shape stored row (a malformed snapshot column) resolves undefined on get', async () => {
+	it('resolves undefined on get when a stored row has a malformed snapshot column', async () => {
 		const table = buildTerminalDatabaseTable()
 		// Plant a poisoned row directly on the table — a snapshot missing its required `id`.
 		await table.set({ id: 'poisoned', snapshot: { timeout: 5000 } })

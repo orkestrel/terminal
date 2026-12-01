@@ -10,8 +10,14 @@
 import { ACCEPT_EVENT_STREAM, CTRL_C, RETURN, isPendingForm } from '@src/core'
 import { FIELD_CONTROLS, auditSchema, createForm, parseForm, serializeForm } from '@orkestrel/form'
 import {
+	RecordingTerminal,
 	TERMINAL_STORE_SCENARIOS,
-	createTerminalStoreRecorder,
+	TerminalCallFixture,
+	TerminalContextFixture,
+	TerminalTimerFixture,
+	buildTerminalDatabaseTable,
+	createCallableTerminalContext,
+	createEveryControlSchema,
 	createFormSchema,
 	createHostilePattern,
 	createHostileSchema,
@@ -22,7 +28,10 @@ import {
 	createPendingForm,
 	createRecordingTerminal,
 	createSSEResponse,
-	createEveryControlSchema,
+	createTerminalDatabaseStore,
+	createTerminalProfileSchema,
+	createTerminalStoreRecorder,
+	createTerminalTextForm,
 	feedReducer,
 } from './setup.js'
 import { createSSEParser } from '@orkestrel/sse'
@@ -313,5 +322,71 @@ describe('TERMINAL_STORE_SCENARIOS', () => {
 		for (const scenario of TERMINAL_STORE_SCENARIOS) await scenario.act(store)
 
 		expect([...reached].sort()).toEqual(['delete', 'get', 'set'])
+	})
+})
+
+describe('TerminalContextFixture and createCallableTerminalContext', () => {
+	it('provides identifiable terminal error contexts as both class instance and callable value', () => {
+		const instance = new TerminalContextFixture()
+		const callable = createCallableTerminalContext()
+
+		expect(instance.id).toBe('terminal')
+		expect(callable.id).toBe('terminal')
+		expect(callable()).toBeUndefined()
+	})
+})
+
+describe('TerminalTimerFixture and TerminalCallFixture', () => {
+	it('tracks pending callbacks, cancellations, and recorded call counts', () => {
+		const timer = new TerminalTimerFixture()
+		const calls = new TerminalCallFixture()
+		const cancel = timer.add(() => calls.add())
+		timer.add(() => calls.add(2))
+
+		expect(timer.pending).toBe(2)
+		cancel()
+		expect(timer.pending).toBe(1)
+
+		timer.flush()
+		expect(timer.pending).toBe(0)
+		expect(calls.count).toBe(2)
+	})
+})
+
+describe('createTerminalTextForm and RecordingTerminal', () => {
+	it('builds an answerable text form and records form observations with RecordingTerminal', async () => {
+		const form = createTerminalTextForm('greeting')
+		const terminal = createRecordingTerminal({ answers: [{ greeting: 'hello' }] })
+
+		expect(terminal).toBeInstanceOf(RecordingTerminal)
+		await expect(terminal.ask(form)).resolves.toEqual({ greeting: 'hello' })
+		expect(terminal.calls.calls.map(([recorded]) => recorded.status)).toEqual(['editing'])
+	})
+})
+
+describe('buildTerminalDatabaseTable and createTerminalDatabaseStore', () => {
+	it('creates an isolated database table and working terminal store', async () => {
+		const table = buildTerminalDatabaseTable()
+		const store = createTerminalDatabaseStore()
+
+		expect(await table.get('missing')).toBeUndefined()
+		await store.set({ id: 'agent', timeout: 50 })
+		expect(await store.get('agent')).toEqual({ id: 'agent', timeout: 50 })
+	})
+})
+
+describe('createTerminalProfileSchema', () => {
+	it('passes the form schema audit and validates the expected profile values', () => {
+		const schema = createTerminalProfileSchema()
+		const form = createForm(schema)
+
+		expect(auditSchema(schema)).toEqual([])
+		form.fill({ name: 'Grace', role: 'admin' })
+		expect(form.submit().success).toBe(false)
+		form.fill({ name: 'Ada', role: 'admin' })
+		expect(form.submit()).toEqual({
+			success: true,
+			value: { name: 'Ada', role: 'admin' },
+		})
 	})
 })

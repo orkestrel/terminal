@@ -19,16 +19,15 @@ import {
 import { createForm, serializeForm } from '@orkestrel/form'
 import { afterEach, describe, expect, it } from 'vitest'
 
-const openServers: TerminalFixtureServer[] = []
-
-afterEach(async () => {
-	while (openServers.length > 0) {
-		const server = openServers.pop()
-		if (server !== undefined) await server.close()
-	}
-})
-
 describe('terminal end to end', () => {
+	const openServers: TerminalFixtureServer[] = []
+
+	afterEach(async () => {
+		while (openServers.length > 0) {
+			const server = openServers.pop()
+			if (server !== undefined) await server.close()
+		}
+	})
 	it('parks, transports, renders, and answers one whole form across the real wire', async () => {
 		const prompt = createPrompt()
 		const server = await startTerminalFixtureServer(prompt)

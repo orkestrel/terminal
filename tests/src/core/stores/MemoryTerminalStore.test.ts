@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 // file runs the shared contract matrix both twins satisfy against the memory backend.
 
 describe('MemoryTerminalStore', () => {
-	it.each(TERMINAL_STORE_SCENARIOS)('$label', async (scenario) => {
+	it.for(TERMINAL_STORE_SCENARIOS)('passes shared store scenario $label', async (scenario) => {
 		expect(await scenario.act(new MemoryTerminalStore())).toEqual(scenario.expected)
 	})
 })

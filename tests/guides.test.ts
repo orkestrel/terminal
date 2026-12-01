@@ -51,15 +51,7 @@ await new GuideCommand({
 	const { isRecord, parseJSON } = await import('@orkestrel/contract')
 	const { CSI, createStyler, ESC, strip } = await import('@orkestrel/console')
 	const { createForm } = await import('@orkestrel/form')
-	const {
-		computeSymbolKey,
-		createSourceManager,
-		extractFenceImports,
-		findMissing,
-		findMissingSymbols,
-		isExternalLink,
-		resolveLink,
-	} = await import('@orkestrel/guide')
+	const { computeSymbolKey, findMissingSymbols } = await import('@orkestrel/guide')
 	const { captureError, requireValue } = await import('@orkestrel/test')
 	const { createTerminalGuideInput } = await import('./setupServer.js')
 	const {
@@ -130,7 +122,6 @@ await new GuideCommand({
 	} = await import('@src/server')
 	const { stdin } = await import('node:process')
 	const { describe, expect, it } = await import('vitest')
-	const sources = createSourceManager({ files, modules: MODULES })
 	const own = requireValue(
 		rows.find((row) => row.entry.spec === GUIDE_SPEC),
 		`Missing manifest row: ${GUIDE_SPEC}`,
@@ -138,7 +129,7 @@ await new GuideCommand({
 	const manifest = parseJSON(requireValue(files['package.json'], 'Missing inventory: package.json'))
 	if (!isRecord(manifest)) throw new Error('Invalid package manifest: package.json')
 
-	it('manifest lists at least one guide', () => {
+	it('lists at least one guide in the manifest', () => {
 		expect(report.input).toEqual([])
 		expect(rows.length).toBeGreaterThan(0)
 		expect(own.entry.spec).toBe(GUIDE_SPEC)
@@ -162,8 +153,9 @@ await new GuideCommand({
 		expect(report.pitch).toEqual([])
 	})
 
-	for (const { entry, guide, source } of rows) {
-		describe(`${entry.concept}`, () => {
+	describe.for(rows.map((row) => ({ ...row, concept: row.entry.concept })))(
+		'guide $concept',
+		({ entry, guide, source }) => {
 			it('uses only listed fence languages', () => {
 				expect(report.fences.filter((finding) => finding.spec === entry.spec)).toEqual([])
 			})
@@ -193,20 +185,25 @@ await new GuideCommand({
 				expect(source.hidden().map(computeSymbolKey)).toEqual([])
 			})
 
+			it('documents a populated method group', () => {
+				expect(report.sections.filter((finding) => finding.spec === entry.spec)).toEqual([])
+			})
+
 			it('keeps behavioral interfaces and implementing classes in parity', () => {
 				expect(report.methods.filter((finding) => finding.spec === entry.spec)).toEqual([])
 			})
 
 			// The equality gate: a `Summary` cell against its export's description paragraph, a
-			// titled fence against the `@example` of that title. The native report owns the
-			// comparison and names both sides; converge the two sides through the native entry,
-			// never by weakening this assertion. A titled example is compared only where that
-			// title is present on both sides, so an untitled `@example` block is outside this case.
+			// titled fence against the `@example` of that title. `findDrift` owns the comparison
+			// and names both sides; converge the two sides through the native entry, never by
+			// weakening this assertion. `findDrift` pairs an example only where a title is
+			// present on both sides, so an untitled `@example` block is outside this case.
 			it('keeps every compared summary and example equal to its source', () => {
 				expect(report.drift.filter((finding) => finding.spec === entry.spec)).toEqual([])
 			})
 
 			it('documents an example for every Surface function', () => {
+				expect(report.examples.fences.filter((finding) => finding.spec === entry.spec)).toEqual([])
 				expect(report.examples.functions.filter((finding) => finding.spec === entry.spec)).toEqual(
 					[],
 				)
@@ -217,34 +214,17 @@ await new GuideCommand({
 			})
 
 			it('imports only real exports in every ```ts fence', () => {
-				const fences = guide.fences().filter((fence) => fence.language === EXAMPLE_LANGUAGE)
-				for (const fence of fences) {
-					for (const { specifier, names } of extractFenceImports(fence.code)) {
-						const imported = sources.source(specifier)
-						if (imported === undefined) continue
-						const surface = imported.surface().map((symbol) => symbol.name)
-						expect(findMissing(names, surface)).toEqual([])
-					}
-				}
+				expect(report.imports.filter((finding) => finding.spec === entry.spec)).toEqual([])
 			})
 
 			it('resolves every relative link', () => {
-				const broken = guide
-					.links()
-					.filter((href) => !isExternalLink(href))
-					.map((href) => resolveLink(entry.spec, href))
-					.filter((path) => !source.exists(path))
-				expect(broken).toEqual([])
+				expect(report.links.filter((finding) => finding.spec === entry.spec)).toEqual([])
 			})
 			it('links only to test files that exist', () => {
-				const missing = guide
-					.tests()
-					.map((href) => resolveLink(entry.spec, href))
-					.filter((path) => !source.exists(path))
-				expect(missing).toEqual([])
+				expect(report.tests.filter((finding) => finding.spec === entry.spec)).toEqual([])
 			})
-		})
-	}
+		},
+	)
 
 	// Name resolution is not a behavioural proof, so each case here drives part of one flagship fence of
 	// `guides/terminal.md` through the real exports and asserts the value its comments claim. Change a

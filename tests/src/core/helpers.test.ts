@@ -268,7 +268,7 @@ describe('checkbox reducer', () => {
 		expect(view).toContain('1 selected')
 	})
 
-	it('toggleIndex adds and removes without mutating the input', () => {
+	it('adds and removes indices in toggleIndex without mutating the input', () => {
 		const source = [1]
 		expect(toggleIndex(source, 0)).toEqual([1, 0])
 		expect(toggleIndex(source, 1)).toEqual([])
@@ -488,7 +488,7 @@ describe('host seams', () => {
 		expect(isInsecureRemote('not a url')).toBe(false)
 	})
 
-	it('defaultTimer fires on real short time and its cancel is idempotent', async () => {
+	it('fires defaultTimer on real short time with idempotent cancel', async () => {
 		const count = new TerminalCallFixture()
 		defaultTimer(() => {
 			count.add()
@@ -502,7 +502,7 @@ describe('host seams', () => {
 		expect(count.count).toBe(1)
 	})
 
-	it('manual timers retain arm order and ignore cancelled deadlines', () => {
+	it('retains arm order and ignores cancelled deadlines in manual timers', () => {
 		const timer = createManualTimer()
 		const order: number[] = []
 		timer.handler(() => order.push(1), 20)

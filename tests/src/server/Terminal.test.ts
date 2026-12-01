@@ -391,7 +391,7 @@ describe('Terminal', () => {
 		expect(await terminal.ask(form)).toEqual({})
 	})
 
-	it('ctrl-c rejects CANCEL, cleans raw mode, and leaves the caller-owned form editing', async () => {
+	it('rejects CANCEL on ctrl-c, cleans raw mode, and leaves the caller-owned form editing', async () => {
 		const tty = createFakeTTY()
 		const terminal = createTerminal({ input: tty.input, output: tty.output })
 		const form = createForm({ fields: [{ control: 'text', name: 'name' }] })
@@ -409,7 +409,7 @@ describe('Terminal', () => {
 		form.destroy()
 	})
 
-	it('external abandon interrupts an active render with Form ABANDONED and cleans raw mode', async () => {
+	it('interrupts an active render with Form ABANDONED and cleans raw mode on external abandon', async () => {
 		const tty = createFakeTTY()
 		const terminal = createTerminal({ input: tty.input, output: tty.output })
 		const form = createForm({ fields: [{ control: 'text', name: 'name' }] })

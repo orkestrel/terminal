@@ -249,7 +249,7 @@ describe('Prompt', () => {
 		prompt.destroy()
 	})
 
-	it('destroy abandons every parked form, cancels timers, and is idempotent', async () => {
+	it('abandons every parked form, cancels timers, and stays idempotent on destroy', async () => {
 		const timer = createManualTimer()
 		const prompt = createPrompt({ timer: timer.handler })
 		const forms = ['a', 'b'].map((name) => createForm({ fields: [{ control: 'text', name }] }))

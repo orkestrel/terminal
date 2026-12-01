@@ -8,10 +8,50 @@
 // server suites.
 
 import type { FakeTTYInterface } from './setupServer.js'
-import { createFakeTTY, createLineInput, createStreamTarget, rawOutput } from './setupServer.js'
-import { CTRL_D, RETURN } from '@src/core'
+import { createServer } from 'node:http'
+import {
+	MANAGER_OPERATIONS,
+	MANAGER_OUTCOMES,
+	MANAGER_SPOKEN_RULES,
+	MANAGER_STATES,
+	ManagerScenarioContext,
+	PROMPT_OPERATIONS,
+	PROMPT_OUTCOMES,
+	PROMPT_SPOKEN_RULES,
+	PROMPT_STATES,
+	PromptScenarioContext,
+	TerminalTTYFixture,
+	TerminalTransportFixture,
+	appendRawManagerMatrixRow,
+	appendRawPromptMatrixRow,
+	buildManagerScenarios,
+	buildManagerTransitions,
+	buildPromptScenarios,
+	buildPromptTransitions,
+	collectManagerCases,
+	collectPromptCases,
+	createFakeTTY,
+	createLineInput,
+	createManagerScenarioContext,
+	createMinimalTerminalInput,
+	createPromptScenarioContext,
+	createStreamTarget,
+	createTerminalExpireHandler,
+	createTerminalGuideInput,
+	createTerminalPendingHandler,
+	hasTerminalControlBytes,
+	rawOutput,
+	readManagerMatrix,
+	readPromptMatrix,
+	startTerminalFixtureServer,
+	writeTerminalFrame,
+} from './setupServer.js'
+import { createFormSchema, createPendingForm } from './setup.js'
+import { createPrompt, CTRL_D, RETURN } from '@src/core'
+import { isInputStream } from '@src/server'
+import { createLoopback } from '@orkestrel/test/server'
 import { strip } from '@orkestrel/console'
-import { collect, createRecorder, requireValue, waitForDelay } from '@orkestrel/test'
+import { collect, createRecorder, requireValue, scanMatrix, waitForDelay } from '@orkestrel/test'
 import { describe, expect, it } from 'vitest'
 
 describe('createStreamTarget', () => {
@@ -170,5 +210,111 @@ describe('createLineInput', () => {
 		const empty = createLineInput([])
 		empty.setEncoding('utf8')
 		expect((await collect<string>(empty)).join('')).toBe('')
+	})
+})
+
+describe('TerminalTTYFixture and stream boundary inputs', () => {
+	it('tracks raw-mode transitions, listeners, and valid input stream boundaries', () => {
+		const tty = new TerminalTTYFixture()
+		const listener = createRecorder<readonly [chunk: string | Uint8Array]>()
+
+		tty.on('data', listener.handler)
+		expect(tty.listeners()).toBe(1)
+		tty.push('key')
+		expect(listener.calls).toEqual([['key']])
+		tty.mode(true)
+		tty.mode(false)
+		tty.off('data', listener.handler)
+
+		expect(tty.enters).toBe(1)
+		expect(tty.exits).toBe(1)
+		expect(tty.raw).toBe(false)
+		expect(tty.listeners()).toBe(0)
+		expect(isInputStream(createMinimalTerminalInput())).toBe(true)
+		expect(isInputStream(createTerminalGuideInput())).toBe(true)
+	})
+})
+
+describe('hasTerminalControlBytes', () => {
+	it('ignores line breaks and flags unexpected C0 control bytes', () => {
+		expect(hasTerminalControlBytes('plain\r\ntext')).toBe(false)
+		expect(hasTerminalControlBytes('hostile\u0007bell')).toBe(true)
+	})
+})
+
+describe('TerminalTransportFixture and SSE fixture server helpers', () => {
+	it('tracks live clients, waiter resolution, and SSE frame serialization', async () => {
+		const transport = new TerminalTransportFixture()
+		const pending = createTerminalPendingHandler(transport.clients)
+		const expire = createTerminalExpireHandler(transport.clients)
+		pending(createPendingForm(createFormSchema(), { id: 'p1' }))
+		expire('p1')
+
+		transport.receive()
+		expect(transport.posts).toBe(1)
+		const waiter = transport.post()
+		transport.answer({ accepted: true })
+		await expect(waiter).resolves.toEqual({ accepted: true })
+
+		const server = createServer((_request, response) => {
+			response.writeHead(200, { 'Content-Type': 'text/event-stream' })
+			writeTerminalFrame(response, { event: 'expire', data: '{"id":"p1"}' })
+			response.end()
+		})
+		const loopback = await createLoopback(server)
+		try {
+			const response = await fetch(loopback.url)
+			expect(await response.text()).toBe('event: expire\ndata: {"id":"p1"}\n\n')
+		} finally {
+			await loopback.destroy()
+		}
+
+		const prompt = createPrompt()
+		const fixture = await startTerminalFixtureServer(prompt)
+		try {
+			expect(fixture.posts).toBe(0)
+			expect(fixture.url.startsWith('http://')).toBe(true)
+		} finally {
+			await fixture.close()
+			prompt.destroy()
+		}
+	})
+})
+
+describe('Prompt and TerminalManager matrix helpers', () => {
+	it('builds transitions, executes scenarios, and collects cases cleanly', async () => {
+		const promptMatrix = readPromptMatrix()
+		const managerMatrix = readManagerMatrix()
+
+		expect(scanMatrix(promptMatrix)).toEqual([])
+		expect(scanMatrix(managerMatrix)).toEqual([])
+		expect(PROMPT_STATES).toHaveLength(3)
+		expect(PROMPT_OPERATIONS).toHaveLength(6)
+		expect(PROMPT_OUTCOMES).toHaveLength(7)
+		expect(PROMPT_SPOKEN_RULES).toHaveLength(2)
+		expect(MANAGER_STATES).toHaveLength(4)
+		expect(MANAGER_OPERATIONS).toHaveLength(7)
+		expect(MANAGER_OUTCOMES).toHaveLength(10)
+		expect(MANAGER_SPOKEN_RULES).toHaveLength(2)
+		expect(buildPromptTransitions()).toHaveLength(18)
+		expect(buildPromptScenarios()).toHaveLength(18)
+		expect(collectPromptCases()).toHaveLength(18)
+		expect(buildManagerTransitions()).toHaveLength(28)
+		expect(buildManagerScenarios()).toHaveLength(28)
+		expect(await collectManagerCases()).toHaveLength(28)
+
+		const promptContext = createPromptScenarioContext()
+		expect(promptContext).toBeInstanceOf(PromptScenarioContext)
+		const managerContext = createManagerScenarioContext()
+		expect(managerContext).toBeInstanceOf(ManagerScenarioContext)
+
+		const extraPrompt = appendRawPromptMatrixRow(
+			'| prompt-extra | parked | stopOne | empty | expired | While parked, stopOne expires extra. | holds | |',
+		)
+		const extraManager = appendRawManagerMatrixRow(
+			'| manager-extra | idle | add | mounted | added | While idle, add mounts extra. | holds | |',
+		)
+		expect(extraPrompt.rows.length).toBeGreaterThan(promptMatrix.rows.length)
+		expect(extraManager.rows.length).toBeGreaterThan(managerMatrix.rows.length)
 	})
 })

@@ -201,7 +201,7 @@ describe('PromptClient', () => {
 		client.destroy()
 	})
 
-	it('a destroy frame interrupts the active render, disconnects once, and remains reusable', async () => {
+	it('interrupts the active render, disconnects once, and stays reusable on a destroy frame', async () => {
 		const terminal = createRecordingTerminal({ defer: true })
 		const pending = createPendingForm(undefined, { id: 'active' })
 		const client = createPromptClient({
@@ -326,7 +326,7 @@ describe('PromptClient', () => {
 		client.destroy()
 	})
 
-	it('destroy is permanent and a later connect performs no fetch', async () => {
+	it('stays permanently destroyed so a later connect performs no fetch', async () => {
 		const terminal = createRecordingTerminal()
 		const fetches = new TerminalCallFixture()
 		const client = createPromptClient({
