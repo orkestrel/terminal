@@ -49,7 +49,7 @@ import { createSSEParser } from '@orkestrel/sse'
  *   the refused attempt submitted, applies every {@link FieldError} through `invalidate`, and asks
  *   again. No retry counter truncates the loop; acceptance, expiry, and the broker's own teardown
  *   are its bounds.
- * - **Replay safety.** A replayed id is skipped while it is queued, rendering, or posting. Once an
+ * - **Replay safety.** A replayed id is skipped while it is queued, rendering, or posting. After an
  *   attempt ends, a later delivery of that id may be rendered again.
  *
  * @example

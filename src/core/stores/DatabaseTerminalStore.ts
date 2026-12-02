@@ -80,7 +80,7 @@ export class DatabaseTerminalStore implements TerminalStoreInterface {
 	 * `{ id, snapshot }`.
 	 *
 	 * @param snapshot - The config snapshot to persist, carrying its own `id`
-	 * @returns A promise that settles once the row is written
+	 * @returns A promise that settles after the row is written
 	 */
 	async set(snapshot: TerminalSnapshot): Promise<void> {
 		await this.#table.set({ id: snapshot.id, snapshot })
@@ -90,7 +90,7 @@ export class DatabaseTerminalStore implements TerminalStoreInterface {
 	 * Drops a snapshot by id; an absent id is a no-op (no throw).
 	 *
 	 * @param id - The endpoint name to drop
-	 * @returns A promise that settles once the row is gone
+	 * @returns A promise that settles after the row is gone
 	 */
 	async delete(id: string): Promise<void> {
 		await this.#table.remove(id)

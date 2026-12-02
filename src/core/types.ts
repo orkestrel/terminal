@@ -261,7 +261,7 @@ export type PromptStatus = 'active' | 'submit' | 'cancel'
  * @remarks
  * - `state` — the next immutable state; feed it to the next reduce call. On `submit` or `cancel` it
  *   is the final state.
- * - `view` — the styled string to render now, possibly multi-line. On a refused `submit` it carries
+ * - `view` — the styled string to render, possibly multi-line. On a refused `submit` it carries
  *   the failure; the driver re-renders it each step.
  * - `value` — present only on a `submit` step.
  */
@@ -426,8 +426,8 @@ export type PromptEventMap = {
  *   {@link import('./constants.js').DEFAULT_PROMPT_TIMEOUT_MS}).
  * - `timer` — the injected {@link TimerHandler}, default the host `setTimeout`; supply a
  *   deterministic timer to drive expiry in tests without real time.
- * - `cap` — the maximum number of forms this broker holds parked at once, default unbounded. Once
- *   `count` reaches `cap` a new park is refused with a
+ * - `cap` — the maximum number of forms this broker holds parked at once, default unbounded. After
+ *   `count` reaches `cap`, a park call is refused with a
  *   {@link import('./errors.js').TerminalError} coded `LIMIT`, without parking, minting an id,
  *   emitting `pending`, or arming a timer. The runaway-asker memory ceiling.
  */

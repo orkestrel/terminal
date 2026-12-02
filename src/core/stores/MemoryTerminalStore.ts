@@ -50,7 +50,7 @@ export class MemoryTerminalStore implements TerminalStoreInterface {
 	 * Inserts or replaces under the snapshot's OWN `id` (no separate id param).
 	 *
 	 * @param snapshot - The config snapshot to persist, carrying its own `id`
-	 * @returns A promise that settles once the snapshot is held
+	 * @returns A promise that settles after the snapshot is held
 	 */
 	set(snapshot: TerminalSnapshot): Promise<void> {
 		this.#snapshots.set(snapshot.id, snapshot)
@@ -61,7 +61,7 @@ export class MemoryTerminalStore implements TerminalStoreInterface {
 	 * Drops a snapshot by id; an absent id is a no-op (no throw).
 	 *
 	 * @param id - The endpoint name to drop
-	 * @returns A promise that settles once the snapshot is gone
+	 * @returns A promise that settles after the snapshot is gone
 	 */
 	delete(id: string): Promise<void> {
 		this.#snapshots.delete(id)

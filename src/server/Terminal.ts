@@ -301,7 +301,7 @@ export class Terminal implements TerminalInterface {
 
 	/**
 	 * Reads one choice. A disabled choice is named above the list and never offered, because the form
-	 * refuses its value at every door. An open select is a suggestion list plus a typed line, since
+	 * refuses its value at every door. An open select is a suggestion list plus a typed line, because
 	 * `open` admits an answer the list does not offer; a closed select with nothing left to offer
 	 * resolves absence and lets the form's own rules report it.
 	 */
@@ -535,7 +535,7 @@ export class Terminal implements TerminalInterface {
 		return text.length > 0 ? text : seed
 	}
 
-	/** Writes one field's header and reads back the line the reader answers it with, or `''` once the stream has ended. */
+	/** Writes one field's header and reads back the line the reader answers it with, or `''` after the stream has ended. */
 	async #prompt(form: FormInterface, header: string): Promise<string> {
 		this.#output.write(`${header} `)
 		const line = await this.#next(form)
@@ -544,7 +544,7 @@ export class Terminal implements TerminalInterface {
 
 	/**
 	 * Takes the next line the input carries — from the buffer when the reader has already read ahead,
-	 * and otherwise by waiting for one. It resolves ABSENCE once the stream has ended, so a walk over
+	 * and otherwise by waiting for one. It resolves ABSENCE after the stream has ended, so a walk over
 	 * an exhausted stream settles instead of waiting forever, and it rejects when the form is
 	 * abandoned, so an unanswerable read ends with the form rather than outliving it.
 	 */

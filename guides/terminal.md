@@ -44,8 +44,8 @@ projection. The consequences a caller sees directly:
 
 The rest of the vocabulary moved the same way: `numeric` is gone (a numeric-looking string is `text`
 plus a `pattern` or `custom` rule; a real number is the `number` control), per-key validator
-overrides are gone, a choice's `name` / `description` are now `value` / `label` / `help`, and a
-per-choice `checked` is now the checkbox field's `default` list. Rule message copy belongs to form,
+overrides are gone, a choice's `name` / `description` are `value` / `label` / `help`, and a
+per-choice `checked` is the checkbox field's `default` list. Rule message copy belongs to form,
 reachable through its `FormOptions.messages`.
 
 ## Surface
@@ -307,7 +307,7 @@ appears in source.
 | `SSE_EVENTS`                 | const | `Readonly<{ pending: "pending"; expire: "expire"; destroy: "destroy"; }>`                           | Holds the SSE `event:` names the broker emits and the `PromptClientInterface` dispatches on — `pending`, `expire`, and `destroy`. Frozen; the source of truth for the wire event vocabulary.                                                                                                                                                                                |
 | `HEADER_TOKEN`               | const | `"x-orkestrel-token"`                                                                               | Names the auth-token request header the `PromptClientInterface` sends when a `token` is configured — `x-orkestrel-token`.                                                                                                                                                                                                                                                   |
 | `ACCEPT_EVENT_STREAM`        | const | `"text/event-stream"`                                                                               | Names the `Accept` header value that opens the broker's SSE stream — `text/event-stream`.                                                                                                                                                                                                                                                                                   |
-| `SSE_BUFFER_LIMIT`           | const | `1048576`                                                                                           | Sets the maximum number of characters the `PromptClientInterface` lets its SSE parser buffer before treating the stream as hostile — 1 MiB, comfortably above any legitimate prompt payload. Passed as the `limit` to `createSSEParser` so an unterminated or oversized `data:` field cannot grow the buffer without bound (a memory-exhaustion guard).                     |
+| `SSE_BUFFER_LIMIT`           | const | `1048576`                                                                                           | Sets the maximum number of characters the `PromptClientInterface` lets its SSE parser buffer before treating the stream as untrusted — 1 MiB, comfortably above any legitimate prompt payload. Passed as the `limit` to `createSSEParser` so an unterminated or oversized `data:` field cannot grow the buffer without bound (a memory-exhaustion guard).                   |
 
 ### The server Terminal
 
@@ -488,7 +488,7 @@ These invariants hold across `src/core`, `src/server`, and this guide.
    fields the last refusal named. A parked form settled out of band — its form destroyed or
    submitted through some path other than this `answer` call — leaves the broker's own record
    `pending`: the record is marked `answered` or `expired` only inside `#answer` and `#expire`, so a
-   later `answer` for that id does not come back `unknown`. It is submitted against the now-settled
+   later `answer` for that id does not come back `unknown`. It is submitted against the already-settled
    form and comes back `{ reason: 'rejected', errors }` instead.
 5. **Ctrl-c is the one exception to "the promise is the form's answer".** `ask` normally resolves or
    rejects with the form's own `answer`, so a caller holding the form can await either. Ctrl-c at the
@@ -509,13 +509,13 @@ These invariants hold across `src/core`, `src/server`, and this guide.
    line feed, and carriage return. Schema, group, and field names, group references, choice values,
    and every default stays verbatim, because rewriting them would sever the local rendering copy from
    the authoritative form: the client would answer under keys the parked form does not have, and
-   every retry would produce the same rejection forever. Field metadata is dropped, since terminal
+   every retry would produce the same rejection forever. Field metadata is dropped, because terminal
    neither renders nor interprets it. A preserved identity or answer string that reaches the screen —
    a prefilled default, a locked held value, an open select's suggested values, a group or label
    fallback, an authoritative rejection message — is sanitized at that output boundary only, and the
    submitted value stays byte-for-byte what arrived. The server driver's `#report` sanitizes both
    operands it writes — the field's label (falling back to its raw name) and the failure message —
-   so a hostile field name never reaches the screen through a refusal line. A form carrying refusals
+   so an untrusted field name never reaches the screen through a refusal line. A form carrying refusals
    when `ask` is called renders them at walk entry, before any field is filled, so a caller who
    re-asks an already-invalid form sees why before typing anything.
 8. **A wire `pattern` never executes locally, and its cost is bounded in length only.** Form
@@ -542,7 +542,7 @@ These invariants hold across `src/core`, `src/server`, and this guide.
     one and keeps its declared `default` when none is typed; `password`, `confirm`, `editor`, `select`, and `checkbox`
     each drive their own reducer. An open select is a suggestion list plus a typed line, because
     `open` means the answer need not come from the list. A disabled choice is named on an
-    unavailable line and never offered, since the form refuses its value at every door. A `hidden`
+    unavailable line and never offered, because the form refuses its value at every door. A `hidden`
     field and a field in `form.disabled` are skipped; a `locked` field renders read-only
     and is still submitted; entering a group writes its label as a section header. Coercion is
     form's own `parseValue`, and an answer the control cannot hold binds as absence and invalidates
@@ -662,7 +662,7 @@ const form = createForm({
 })
 const id = prompt.park(form) // the id; the promise you await is `form.answer`
 prompt.pending() // every parked record
-prompt.pending(id) // this one, or undefined once it settles
+prompt.pending(id) // this one, or undefined after it settles
 
 // ...elsewhere, an answer arrives over the transport:
 const result = prompt.answer(id, { name: 'root' })
@@ -1072,11 +1072,11 @@ renderNumberedList(styler, theme, filterEnabled(choices)) // '  1) Admin' — th
   values their comments claim.
 - [`tests/integration.test.ts`](../tests/integration.test.ts) — the whole round trip over a real
   loopback socket: a parked form, a real HTTP/SSE fixture forwarding the broker's own wire frames, a
-  real client, and a real TTY walk that settles the authoritative form; plus a hostile schema driven
+  real client, and a real TTY walk that settles the authoritative form; plus an untrusted schema driven
   end to end with no control byte in the rendered output, proven against a failing control.
 - [`tests/src/core/helpers.test.ts`](../tests/src/core/helpers.test.ts) — `parseKey` totality, the
   reducers over every key path, `editLine`, the theme merge and glyph sanitization, schema
-  sanitization with its hostile negative control, the wire serializers, and the host seams.
+  sanitization with its untrusted negative control, the wire serializers, and the host seams.
 - [`tests/src/core/validators.test.ts`](../tests/src/core/validators.test.ts) — the wire guards:
   the ticket status, the pending-form envelope, the wire frame, and the store's read boundary.
 - [`tests/src/core/Prompt.test.ts`](../tests/src/core/Prompt.test.ts) — the broker: parking a live
@@ -1100,7 +1100,7 @@ renderNumberedList(styler, theme, filterEnabled(choices)) // '  1) Admin' — th
   scripted TTY: every control settling one form, the blank line binding as absence, a refused
   value re-asked, an open select accepting a value outside its list, hidden / disabled / locked /
   group handling, the unanswerable form abandoned, ctrl-c leaving the form editing, and the shared
-  readline fallback; plus the `#report` output-boundary regression — a hostile field name carrying
+  readline fallback; plus the `#report` output-boundary regression — an untrusted field name carrying
   NUL/DEL bytes, proven sanitized in the rendered failure line against a raw-write negative control
   that does contain those bytes.
 - [`tests/src/server/helpers.test.ts`](../tests/src/server/helpers.test.ts) — the stream guards, the

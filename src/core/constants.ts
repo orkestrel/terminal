@@ -225,7 +225,7 @@ export const ACCEPT_EVENT_STREAM = 'text/event-stream'
 
 /**
  * Sets the maximum number of characters the {@link import('./types.js').PromptClientInterface} lets its
- * SSE parser buffer before treating the stream as hostile — 1 MiB, comfortably above any
+ * SSE parser buffer before treating the stream as untrusted — 1 MiB, comfortably above any
  * legitimate prompt payload. Passed as the `limit` to `createSSEParser` so an unterminated
  * or oversized `data:` field cannot grow the buffer without bound (a memory-exhaustion guard).
  */
