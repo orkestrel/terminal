@@ -1,6 +1,6 @@
 import type { TerminalManagerEventMap } from '@src/core'
 import { createManualTimer, createTerminalTextForm } from '../../setup.js'
-import { createMemoryTerminalStore, createTerminalManager, isTerminalError } from '@src/core'
+import { createInMemoryTerminalStore, createTerminalManager, isTerminalError } from '@src/core'
 import { createForm, isFormError } from '@orkestrel/form'
 import { createRecorders, requireValue } from '@orkestrel/test'
 import { describe, expect, it } from 'vitest'
@@ -180,7 +180,7 @@ describe('TerminalManager', () => {
 	})
 
 	it('saves explicit endpoint config and opens an empty broker from the store', async () => {
-		const store = createMemoryTerminalStore()
+		const store = createInMemoryTerminalStore()
 		const writer = createTerminalManager({ store, timeout: 99 })
 		writer.add('agent', { timeout: 20 })
 		expect(await writer.save('agent')).toBe(true)

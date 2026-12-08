@@ -12,7 +12,7 @@ import type {
 import type { FieldError, FormInterface, FormSchema, FormStatus, FormValues } from '@orkestrel/form'
 import { DatabaseTerminalStore, parseKey } from '@src/core'
 import { createForm, serializeForm } from '@orkestrel/form'
-import { createDatabase, createMemoryDriver } from '@orkestrel/database'
+import { createDatabase, createInMemoryDriver } from '@orkestrel/database'
 import { rawShape, stringShape } from '@orkestrel/contract'
 import { createRecorder } from '@orkestrel/test'
 
@@ -90,7 +90,7 @@ export function createTerminalTextForm(name = 'answer'): FormInterface {
 
 /** Builds the real database table used by terminal store scenarios. */
 export function buildTerminalDatabaseTable() {
-	const driver = createMemoryDriver()
+	const driver = createInMemoryDriver()
 	const database = createDatabase({
 		driver,
 		tables: { terminals: { id: stringShape(), snapshot: rawShape({}) } },

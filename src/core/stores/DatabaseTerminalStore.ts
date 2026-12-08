@@ -6,15 +6,15 @@ import { isTerminalSnapshot } from '../validators.js'
  * Implements a {@link TerminalStoreInterface} backed by one table of the `databases` layer — an
  * endpoint's durable config state is a row, so persistence reduces to keyed point-access (`get` /
  * `set` / `delete`) over a {@link TableInterface}, the driver-pluggable twin of the plain-`Map`
- * {@link import('./MemoryTerminalStore.js').MemoryTerminalStore}. A stored `snapshot` is narrowed
+ * {@link import('./InMemoryTerminalStore.js').InMemoryTerminalStore}. A stored `snapshot` is narrowed
  * with {@link import('../validators.js').isTerminalSnapshot} on read.
  *
  * @remarks
  * The store is driver-agnostic: it holds a single {@link TableInterface} whose backend (memory,
  * JSON, SQLite, IndexedDB) is chosen by whoever builds it (the factories), so a JSON / SQLite /
  * IndexedDB backend swaps in WITHOUT touching the manager — the same seam as
- * {@link import('./MemoryTerminalStore.js').MemoryTerminalStore}. The driver defaults to memory
- * ({@link import('../factories.js').createDatabaseTerminalStore} passes `createMemoryDriver()`), so
+ * {@link import('./InMemoryTerminalStore.js').InMemoryTerminalStore}. The driver defaults to memory
+ * ({@link import('../factories.js').createDatabaseTerminalStore} passes `createInMemoryDriver()`), so
  * it ALSO works in memory out of the box; you opt into the durable plumbing by passing a JSON /
  * SQLite / IndexedDB driver.
  *
@@ -38,9 +38,9 @@ import { isTerminalSnapshot } from '../validators.js'
  * @example
  * ```ts
  * import { createDatabaseTerminalStore } from '@orkestrel/terminal'
- * import { createMemoryDriver } from '@orkestrel/database'
+ * import { createInMemoryDriver } from '@orkestrel/database'
  *
- * const store = createDatabaseTerminalStore(createMemoryDriver()) // a durable driver swaps in here
+ * const store = createDatabaseTerminalStore(createInMemoryDriver()) // a durable driver swaps in here
  * await store.set({ id: 'shell', timeout: 5000 })        // persist the config (one JSON column)
  * const snapshot = await store.get('shell')
  * await store.delete('shell')                            // drop it

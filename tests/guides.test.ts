@@ -60,7 +60,7 @@ await new GuideCommand({
 		createDatabaseTerminalStore,
 		createEditorState,
 		createInputState,
-		createMemoryTerminalStore,
+		createInMemoryTerminalStore,
 		createPasswordState,
 		createPrompt,
 		createPromptTheme,
@@ -460,7 +460,7 @@ await new GuideCommand({
 		})
 
 		it('round-trips the snapshot the store fence claims', async () => {
-			const memory = createMemoryTerminalStore()
+			const memory = createInMemoryTerminalStore()
 			await memory.set({ id: 'agent', timeout: 30_000 })
 			expect(await memory.get('agent')).toEqual({ id: 'agent', timeout: 30_000 })
 			await memory.delete('agent')
@@ -543,7 +543,7 @@ await new GuideCommand({
 		})
 
 		it('persists and restores the endpoint config the manager fence claims a store adds', async () => {
-			const store = createMemoryTerminalStore()
+			const store = createInMemoryTerminalStore()
 			const manager = createTerminalManager({ store })
 			manager.add('agent', { timeout: 30_000 })
 			expect(await manager.save('agent')).toBe(true)

@@ -1,6 +1,6 @@
 import {
 	createDatabaseTerminalStore,
-	createMemoryTerminalStore,
+	createInMemoryTerminalStore,
 	createPrompt,
 	createPromptClient,
 	createTerminalManager,
@@ -45,7 +45,7 @@ describe('core factories', () => {
 	})
 
 	it('returns working independent store implementations from store factories', async () => {
-		for (const store of [createMemoryTerminalStore(), createDatabaseTerminalStore()]) {
+		for (const store of [createInMemoryTerminalStore(), createDatabaseTerminalStore()]) {
 			await store.set({ id: 'agent', timeout: 20 })
 			expect(await store.get('agent')).toEqual({ id: 'agent', timeout: 20 })
 			await store.delete('agent')

@@ -12,9 +12,9 @@ import type { DriverInterface, TableInterface } from '@orkestrel/database'
 import { Prompt } from './Prompt.js'
 import { PromptClient } from './PromptClient.js'
 import { TerminalManager } from './TerminalManager.js'
-import { MemoryTerminalStore } from './stores/MemoryTerminalStore.js'
+import { InMemoryTerminalStore } from './stores/InMemoryTerminalStore.js'
 import { DatabaseTerminalStore } from './stores/DatabaseTerminalStore.js'
-import { createDatabase, createMemoryDriver } from '@orkestrel/database'
+import { createDatabase, createInMemoryDriver } from '@orkestrel/database'
 import { rawShape, stringShape } from '@orkestrel/contract'
 
 /**
@@ -100,18 +100,18 @@ export function createTerminalManager(options?: TerminalManagerOptions): Termina
  *
  * @example
  * ```ts
- * import { createMemoryTerminalStore } from '@orkestrel/terminal'
+ * import { createInMemoryTerminalStore } from '@orkestrel/terminal'
  *
- * const store = createMemoryTerminalStore()
+ * const store = createInMemoryTerminalStore()
  * ```
  */
-export function createMemoryTerminalStore(): TerminalStoreInterface {
-	return new MemoryTerminalStore()
+export function createInMemoryTerminalStore(): TerminalStoreInterface {
+	return new InMemoryTerminalStore()
 }
 
 /**
  * Creates a {@link TerminalStoreInterface} backed by one table of the `databases` layer — the
- * driver-pluggable twin of {@link createMemoryTerminalStore}, storing each endpoint's config
+ * driver-pluggable twin of {@link createInMemoryTerminalStore}, storing each endpoint's config
  * snapshot as one opaque JSON column. The default driver is an in-memory `@orkestrel/database`
  * driver.
  *
@@ -126,7 +126,7 @@ export function createMemoryTerminalStore(): TerminalStoreInterface {
  * ```
  */
 export function createDatabaseTerminalStore(
-	driver: DriverInterface = createMemoryDriver(),
+	driver: DriverInterface = createInMemoryDriver(),
 ): TerminalStoreInterface {
 	// The snapshot is stored as ONE OPAQUE JSON column (`rawShape`), so the row infers FLAT —
 	// `{ id: string; snapshot: unknown }` = TerminalSnapshotRow.

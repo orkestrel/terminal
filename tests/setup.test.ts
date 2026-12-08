@@ -314,7 +314,7 @@ describe('TERMINAL_STORE_SCENARIOS', () => {
 
 	it('exercises every method of the store seam across its cases', async () => {
 		// An inert stub that answers nothing and only records which methods the table reaches. The
-		// values each case expects are the store contract, proven by the MemoryTerminalStore and
+		// values each case expects are the store contract, proven by the InMemoryTerminalStore and
 		// DatabaseTerminalStore suites that run this table against the real backends.
 		const reached = new Set<string>()
 		const store = createTerminalStoreRecorder(reached)
