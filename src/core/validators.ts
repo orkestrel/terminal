@@ -1,13 +1,15 @@
 import type { PendingForm, PendingFormStatus, TerminalSnapshot, WireEvent } from './types.js'
 import type { Guard } from '@orkestrel/contract'
 import {
+	andOf,
+	isBoundedJSONRecord,
+	isFiniteNumber,
 	isNonEmptyString,
-	isNumber,
-	isRecord,
 	isString,
 	literalOf,
 	recordOf,
 } from '@orkestrel/contract'
+import { isFormSchema } from '@orkestrel/form'
 
 /**
  * Narrows an unknown value to a {@link PendingFormStatus}.
@@ -22,12 +24,13 @@ export const isPendingFormStatus: Guard<PendingFormStatus> = literalOf(
 )
 
 /**
- * Narrows an unknown wire value to a {@link PendingForm} envelope — the envelope alone, because the
- * form package's `parseForm` owns the schema payload.
+ * Narrows an unknown wire value to a {@link PendingForm} envelope — verifies the envelope,
+ * requires `schema` to be a wire-safe bounded JSON `FormSchema` (`isFormSchema`), and requires
+ * finite `time`, while `parseForm` owns semantic audit.
  *
  * @remarks
- * This guard checks the transport record and proves only that `schema` is a record. The Form
- * package's `parseForm` owns the schema payload and its semantic audit.
+ * This guard checks the transport record, bounded JSON safety, structural `FormSchema` shape, and
+ * finite `time`. The Form package's `parseForm` owns the schema's semantic audit.
  *
  * @param value - The decoded wire value to inspect
  * @returns True if the value is a complete pending-form envelope; false otherwise
@@ -36,9 +39,9 @@ export function isPendingForm(value: unknown): value is PendingForm {
 	return recordOf(
 		{
 			id: isNonEmptyString,
-			schema: isRecord,
+			schema: andOf(isBoundedJSONRecord, isFormSchema),
 			status: isPendingFormStatus,
-			time: isNumber,
+			time: isFiniteNumber,
 			from: isString,
 			to: isString,
 		},
@@ -59,13 +62,13 @@ export const isWireEvent: Guard<WireEvent> = recordOf(
 )
 
 /**
- * Narrows an unknown value to a {@link TerminalSnapshot} — a non-empty `id` and an optional numeric
+ * Narrows an unknown value to a {@link TerminalSnapshot} — a non-empty `id` and an optional finite
  * `timeout`, the read boundary a store applies to an untrusted persisted row.
  *
  * @param value - The candidate snapshot read back from storage
- * @returns True if the value carries a non-empty `id` and an optional numeric `timeout`; false otherwise
+ * @returns True if the value carries a non-empty `id` and an optional finite `timeout`; false otherwise
  */
 export const isTerminalSnapshot: Guard<TerminalSnapshot> = recordOf(
-	{ id: isNonEmptyString, timeout: isNumber },
+	{ id: isNonEmptyString, timeout: isFiniteNumber },
 	['timeout'],
 )

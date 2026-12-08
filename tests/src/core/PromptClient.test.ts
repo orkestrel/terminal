@@ -240,7 +240,21 @@ describe('PromptClient', () => {
 					{ event: 'pending', data: { id: '', schema: {}, status: 'pending', time: 1 } },
 					{
 						event: 'pending',
-						data: { id: 'bad-schema', schema: { fields: 'nope' }, status: 'pending', time: 1 },
+						data: { id: 'bad-structure', schema: { fields: 'nope' }, status: 'pending', time: 1 },
+					},
+					{
+						event: 'pending',
+						data: {
+							id: 'bad-schema',
+							schema: {
+								fields: [
+									{ control: 'text', name: 'dup' },
+									{ control: 'text', name: 'dup' },
+								],
+							},
+							status: 'pending',
+							time: 1,
+						},
 					},
 				]),
 		})
