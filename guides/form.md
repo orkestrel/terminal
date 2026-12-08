@@ -144,20 +144,21 @@ control; `COLOR_PATTERN`, `DATE_PATTERN`, `TIME_PATTERN`, and `DATETIME_PATTERN`
 Total `is*` guards over unknown input. None throws, none coerces, and each returns `false` for
 anything off-shape — including an unexpected prototype, a symbol key, or a cyclic value. `isFieldValue`
 also refuses a number that is not finite, so `NaN` and `Infinity` are not field values, and
-`isFormSchema` reads structure alone: domain soundness is `auditSchema`'s question.
+`isFormSchema` requires at least one field and otherwise reads structure alone: domain soundness is
+`auditSchema`'s question.
 
-| Name             | Kind     | Signature                                   | Summary                                                                    |
-| ---------------- | -------- | ------------------------------------------- | -------------------------------------------------------------------------- |
-| `isFieldControl` | function | `(input: unknown) => input is FieldControl` | Determines whether an unknown value is a declared field control.           |
-| `isFormStatus`   | function | `(input: unknown) => input is FormStatus`   | Determines whether an unknown value is a form lifecycle status.            |
-| `isFieldValue`   | function | `(input: unknown) => input is FieldValue`   | Determines whether an unknown value has a form field value shape.          |
-| `isFieldChoice`  | function | `(input: unknown) => input is FieldChoice`  | Determines whether an unknown value is one exact field choice record.      |
-| `isFieldRule`    | function | `(input: unknown) => input is FieldRule`    | Determines whether an unknown value is one exact field rule record.        |
-| `isFormField`    | function | `(input: unknown) => input is FormField`    | Determines whether an unknown value is one exact discriminated form field. |
-| `isFormGroup`    | function | `(input: unknown) => input is FormGroup`    | Determines whether an unknown value is one exact form group record.        |
-| `isFormSchema`   | function | `(input: unknown) => input is FormSchema`   | Determines whether an unknown value is one exact structural form schema.   |
-| `isFormValues`   | function | `(input: unknown) => input is FormValues`   | Determines whether an unknown value is a record of field values.           |
-| `isFieldError`   | function | `(input: unknown) => input is FieldError`   | Determines whether an unknown value is one exact field error record.       |
+| Name             | Kind     | Signature                                   | Summary                                                                                          |
+| ---------------- | -------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `isFieldControl` | function | `(input: unknown) => input is FieldControl` | Determines whether an unknown value is a declared field control.                                 |
+| `isFormStatus`   | function | `(input: unknown) => input is FormStatus`   | Determines whether an unknown value is a form lifecycle status.                                  |
+| `isFieldValue`   | function | `(input: unknown) => input is FieldValue`   | Determines whether an unknown value has a form field value shape.                                |
+| `isFieldChoice`  | function | `(input: unknown) => input is FieldChoice`  | Determines whether an unknown value is one exact field choice record.                            |
+| `isFieldRule`    | function | `(input: unknown) => input is FieldRule`    | Determines whether an unknown value is one exact field rule record.                              |
+| `isFormField`    | function | `(input: unknown) => input is FormField`    | Determines whether an unknown value is one exact discriminated form field.                       |
+| `isFormGroup`    | function | `(input: unknown) => input is FormGroup`    | Determines whether an unknown value is one exact form group record.                              |
+| `isFormSchema`   | function | `(input: unknown) => input is FormSchema`   | Determines whether an unknown value is one exact structural form schema with at least one field. |
+| `isFormValues`   | function | `(input: unknown) => input is FormValues`   | Determines whether an unknown value is a record of field values.                                 |
+| `isFieldError`   | function | `(input: unknown) => input is FieldError`   | Determines whether an unknown value is one exact field error record.                             |
 
 ### Helpers
 
