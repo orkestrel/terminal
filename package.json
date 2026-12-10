@@ -1,7 +1,7 @@
 {
 	"name": "@orkestrel/terminal",
-	"version": "0.0.34",
-	"description": "An interactive terminal-prompt toolkit — a headless prompt state-machine broker, an SSE client bridge, and a raw-mode terminal driver. Part of the @orkestrel line.",
+	"version": "0.0.35",
+	"description": "An interactive terminal-prompt toolkit â€” a headless prompt state-machine broker, an SSE client bridge, and a raw-mode terminal driver. Part of the @orkestrel line.",
 	"keywords": [
 		"cli",
 		"prompt",
