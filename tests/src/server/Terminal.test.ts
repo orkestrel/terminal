@@ -351,6 +351,28 @@ describe('Terminal', () => {
 		expect(tty.text()).not.toContain('drop')
 	})
 
+	it('writes a group heading again when an ungrouped field separates two runs of the same group', async () => {
+		const tty = createFakeTTY({
+			scripts: [
+				['one', RETURN],
+				['two', RETURN],
+				['three', RETURN],
+			],
+		})
+		const terminal = createTerminal({ input: tty.input, output: tty.output })
+		const form = createForm({
+			groups: [{ name: 'alpha', label: 'AlphaHeading' }],
+			fields: [
+				{ control: 'text', name: 'first', group: 'alpha' },
+				{ control: 'text', name: 'middle' },
+				{ control: 'text', name: 'last', group: 'alpha' },
+			],
+		})
+
+		expect(await terminal.ask(form)).toEqual({ first: 'one', middle: 'two', last: 'three' })
+		expect(tty.text().split('AlphaHeading').length - 1).toBe(2)
+	})
+
 	it('abandons an unanswerable hidden or locked required field after reporting it', async () => {
 		const tty = createFakeTTY({ scripts: [] })
 		const terminal = createTerminal({ input: tty.input, output: tty.output })

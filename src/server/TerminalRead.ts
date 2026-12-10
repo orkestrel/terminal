@@ -34,11 +34,15 @@ export class TerminalRead<TState> implements TerminalReadInterface<TState> {
 	#lines: number
 
 	constructor(state: TState, options?: TerminalReadOptions) {
-		const resolved = resolveOptionFields(options, {
-			lines: defaultOption((value): value is number => isSafeInteger(value) && value >= 0, 0, {
-				limit: 'a non-negative integer',
-			}),
-		})
+		const resolved = resolveOptionFields(
+			options,
+			{
+				lines: defaultOption((value): value is number => isSafeInteger(value) && value >= 0, 0, {
+					limit: 'a non-negative integer',
+				}),
+			},
+			{ door: 'TerminalRead' },
+		)
 		this.#state = state
 		this.#lines = resolved.lines
 	}
