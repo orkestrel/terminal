@@ -643,6 +643,32 @@ export interface PromptClientInterface {
 	destroy(): void
 }
 
+// === The retry ledger
+
+/**
+ * Declares the ledger a {@link PromptClientInterface} keeps for one remote prompt — the answer the
+ * human last submitted and the refusal the authoritative broker returned for it, carried between
+ * attempts so each retry seeds a fresh local form from what the human already typed.
+ *
+ * @remarks
+ * - `values` — the last submitted answer; `undefined` until the first {@link replace}.
+ * - `errors` — the refusal for that answer, in the order the broker reported it; empty until the
+ *   first {@link replace}.
+ * - Both members change together, in one {@link replace}, so a reader never sees an answer paired
+ *   with the refusal of an earlier one.
+ */
+export interface PromptAnswersInterface {
+	/** Holds the last submitted answer, or `undefined` before the first {@link replace}. */
+	readonly values: FormValues | undefined
+	/** Holds the refusal for that answer — empty before the first {@link replace}. */
+	readonly errors: readonly FieldError[]
+	/**
+	 * Replaces the held answer and its refusal as one step. Never throws; the next read of `values`
+	 * and `errors` returns exactly the arguments.
+	 */
+	replace(values: FormValues, errors: readonly FieldError[]): void
+}
+
 // === The terminal manager
 
 /**

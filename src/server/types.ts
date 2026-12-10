@@ -68,3 +68,73 @@ export interface TerminalOptions {
 	readonly output?: StreamTargetInterface
 	readonly theme?: PromptThemeOptions
 }
+
+/**
+ * Configures a {@link TerminalReadInterface} — the one setting a read takes beside its primary
+ * input, the reducer state.
+ *
+ * @remarks
+ * - `lines` — how many lines the read's current view already occupies on the output. The domain is
+ *   a non-negative safe integer (`isSafeInteger(value) && value >= 0`); `0` when omitted or
+ *   `undefined`, a read that has painted nothing. A driver that has already written a view passes
+ *   that view's line count so the next render erases exactly that many lines. The same domain
+ *   governs {@link TerminalReadInterface.paint}.
+ *
+ * @throws {ContractError} From `@orkestrel/contract` when `options` is defined and not a plain
+ *   record (`null` and an array included), when it carries a key other than `lines`, or when
+ *   `options.lines` is defined and not a non-negative safe integer, as resolved by
+ *   `resolveOptionFields` with `defaultOption`.
+ */
+export interface TerminalReadOptions {
+	readonly lines?: number
+}
+
+/**
+ * Declares the mutable record of one terminal read — the reducer state the driver last advanced to
+ * and the line count of the view last painted. A driver holds one per field read, advances `state`
+ * on each key, and records `lines` after each paint.
+ *
+ * @typeParam TState - The reducer state the read carries; defaults to `unknown`.
+ *
+ * @remarks
+ * `state` and `lines` change independently: {@link advance} never touches `lines`, and
+ * {@link paint} never touches `state`. {@link advance} never validates or throws; {@link paint}
+ * validates `lines` against the same non-negative safe integer domain as
+ * {@link TerminalReadOptions}.
+ */
+export interface TerminalReadInterface<TState = unknown> {
+	/** Holds the reducer state the read last advanced to. */
+	readonly state: TState
+	/** Holds the line count of the view last painted; `0` before any paint. */
+	readonly lines: number
+	/** Replaces the held reducer state with `state`; the line count is unchanged. */
+	advance(state: TState): void
+	/**
+	 * Records `lines` as the line count of the view the driver painted last; the state is unchanged.
+	 *
+	 * @param lines - The painted view's line count; a non-negative safe integer
+	 *   (`isSafeInteger(value) && value >= 0`).
+	 * @throws {ContractError} From `@orkestrel/contract` when `lines` is not a non-negative safe integer.
+	 */
+	paint(lines: number): void
+}
+
+/**
+ * Declares the record of which group heading a form walk has displayed last, so a walk writes a
+ * heading once when the group changes and again only after the group changes back.
+ *
+ * @remarks
+ * - `group` — the group whose heading the walk last displayed; `undefined` before the first
+ *   {@link enter} and again after {@link clear}, which is the state of a field with no group.
+ * - {@link enter} takes a group name alone, and the ungrouped state is {@link clear} — a named
+ *   group and the absence of one are different actions, so they are different methods and
+ *   `undefined` is never an argument. Neither method throws.
+ */
+export interface TerminalWalkInterface {
+	/** Holds the group whose heading was last displayed, or `undefined` when none is. */
+	readonly group: string | undefined
+	/** Records `group` as the group whose heading the walk has now displayed. */
+	enter(group: string): void
+	/** Clears the held group, so the walk stands outside every group. */
+	clear(): void
+}

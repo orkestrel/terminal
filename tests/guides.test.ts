@@ -28,11 +28,7 @@ const MODULES = Object.freeze({
  * intentional rather than forgotten — and the assertion that follows it fails when a name
  * here stops being stranded, so the list cannot rot.
  */
-const INTERNAL: readonly string[] = Object.freeze([
-	'class PromptAnswers',
-	'class TerminalRead',
-	'class TerminalWalk',
-])
+const INTERNAL: readonly string[] = Object.freeze([])
 
 /** The NUL byte a hostile wire string smuggles into an identity slot, built without a raw control character. */
 const NUL = String.fromCharCode(0)
@@ -48,7 +44,7 @@ await new GuideCommand({
 	reader: readInventory,
 	runner: createVitest,
 }).execute(async ({ files, report, rows }) => {
-	const { isRecord, parseJSON } = await import('@orkestrel/contract')
+	const { ContractError, isRecord, parseJSON } = await import('@orkestrel/contract')
 	const { CSI, createStyler, ESC, strip } = await import('@orkestrel/console')
 	const { createForm } = await import('@orkestrel/form')
 	const { computeSymbolKey, findMissingSymbols } = await import('@orkestrel/guide')
@@ -77,6 +73,7 @@ await new GuideCommand({
 		isTerminalSnapshot,
 		isWireEvent,
 		parseKey,
+		PromptAnswers,
 		reduceCheckbox,
 		reduceConfirm,
 		reduceEditor,
@@ -118,6 +115,8 @@ await new GuideCommand({
 		renderSuggestionLine,
 		renderUnavailableLine,
 		supportsRawMode,
+		TerminalRead,
+		TerminalWalk,
 		valueToText,
 	} = await import('@src/server')
 	const { stdin } = await import('node:process')
@@ -183,6 +182,10 @@ await new GuideCommand({
 
 			it('exposes no hidden module-scope declarations', () => {
 				expect(source.hidden().map(computeSymbolKey)).toEqual([])
+			})
+
+			it('documents every declaration', () => {
+				expect(report.declarations.filter((finding) => finding.spec === entry.spec)).toEqual([])
 			})
 
 			it('documents a populated method group', () => {
@@ -555,6 +558,30 @@ await new GuideCommand({
 			expect(restored).toBeDefined()
 			expect(restored?.pending()).toEqual([])
 			manager.destroy()
+		})
+
+		it('holds the values the ledger, read, and walk fence claims', () => {
+			const answers = new PromptAnswers()
+			expect(answers.values).toBeUndefined()
+			answers.replace({ name: 'root' }, [{ field: 'name', message: 'root is reserved' }])
+			expect(answers.values).toEqual({ name: 'root' })
+			expect(answers.errors).toEqual([{ field: 'name', message: 'root is reserved' }])
+
+			const read = new TerminalRead('initial', { lines: 3 })
+			expect(new TerminalRead('initial').lines).toBe(0)
+			read.advance('next')
+			expect(read.state).toBe('next')
+			expect(read.lines).toBe(3)
+			read.paint(5)
+			expect(read.lines).toBe(5)
+			expect(read.state).toBe('next')
+			expect(captureError(() => read.paint(-1))).toBeInstanceOf(ContractError)
+
+			const walk = new TerminalWalk()
+			walk.enter('Account')
+			expect(walk.group).toBe('Account')
+			walk.clear()
+			expect(walk.group).toBeUndefined()
 		})
 
 		it('returns the server-helper values the injected-streams fence claims', () => {

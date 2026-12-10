@@ -172,8 +172,11 @@ export class Terminal implements TerminalInterface {
 			if (field.hidden === true) continue
 			if (form.disabled.has(field.name)) continue
 			if (field.group !== walk.group) {
-				walk.enter(field.group)
-				if (walk.group !== undefined) this.#writeGroup(form, walk.group)
+				if (field.group === undefined) walk.clear()
+				else {
+					walk.enter(field.group)
+					this.#writeGroup(form, field.group)
+				}
 			}
 			if (field.locked === true) {
 				this.#writeLocked(form, field)
@@ -469,7 +472,7 @@ export class Terminal implements TerminalInterface {
 		resolve: (value: T | PromiseLike<T>) => void,
 		reject: (reason?: unknown) => void,
 	): (chunk: string | Uint8Array) => void {
-		const read = new TerminalRead(initial, initialLines)
+		const read = new TerminalRead(initial, { lines: initialLines })
 		return (chunk) => {
 			try {
 				const step = reduce(read.state, parseKey(chunk))
