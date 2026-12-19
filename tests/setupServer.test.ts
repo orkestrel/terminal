@@ -8,6 +8,7 @@
 // server suites.
 
 import type { FakeTTYInterface } from './setupServer.js'
+import { existsSync } from 'node:fs'
 import { createServer } from 'node:http'
 import {
 	MANAGER_OPERATIONS,
@@ -15,6 +16,7 @@ import {
 	MANAGER_SPOKEN_RULES,
 	MANAGER_STATES,
 	ManagerScenarioContext,
+	PACKAGE_ROOT,
 	PROMPT_OPERATIONS,
 	PROMPT_OUTCOMES,
 	PROMPT_SPOKEN_RULES,
@@ -44,6 +46,8 @@ import {
 	readManagerMatrix,
 	readPromptMatrix,
 	startTerminalFixtureServer,
+	TLA_CASES,
+	TLA_DIRECTORY,
 	writeTerminalFrame,
 } from './setupServer.js'
 import { createFormSchema, createPendingForm } from './setup.js'
@@ -316,5 +320,21 @@ describe('Prompt and TerminalManager matrix helpers', () => {
 		)
 		expect(extraPrompt.rows.length).toBeGreaterThan(promptMatrix.rows.length)
 		expect(extraManager.rows.length).toBeGreaterThan(managerMatrix.rows.length)
+	})
+})
+
+describe('TLA_CASES', () => {
+	it('freezes TLA_CASES with one control per invariant and resolves existing fixture directories', () => {
+		expect(Object.isFrozen(TLA_CASES)).toBe(true)
+		expect(existsSync(PACKAGE_ROOT)).toBe(true)
+		expect(existsSync(TLA_DIRECTORY)).toBe(true)
+		expect(TLA_DIRECTORY.endsWith('tla')).toBe(true)
+		expect(TLA_CASES.map((entry) => entry.name)).toStrictEqual([
+			'promptClientConnection',
+			'promptClientRender',
+		])
+		for (const entry of TLA_CASES) {
+			expect(entry.controls.map((control) => control.target)).toStrictEqual([...entry.invariants])
+		}
 	})
 })

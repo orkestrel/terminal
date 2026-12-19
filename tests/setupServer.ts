@@ -9,6 +9,7 @@ import type {
 	RecorderInterface,
 	StateScenario,
 	StateTransition,
+	TLACase,
 } from '@orkestrel/test'
 import type { StreamTargetInterface } from '@orkestrel/console/server'
 import {
@@ -34,6 +35,7 @@ import {
 } from '@orkestrel/test'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
+import { fileURLToPath } from 'node:url'
 
 /** Holds a recording output stream. */
 export interface StreamTargetResult {
@@ -356,6 +358,10 @@ export class TerminalTransportFixture {
 }
 
 const WORKSPACE_ROOT = resolveRoot(import.meta)
+/** Holds the package root directory path anchored from `tests/setupServer.ts`. */
+export const PACKAGE_ROOT: string = fileURLToPath(WORKSPACE_ROOT)
+/** Holds the TLA-ts fixtures directory path under `tests/fixtures/tla`. */
+export const TLA_DIRECTORY: string = fileURLToPath(new URL('tests/fixtures/tla', WORKSPACE_ROOT))
 const MATRIX_DIRECTORY = new URL('tests/fixtures/matrices/', WORKSPACE_ROOT)
 const PROMPT_MATRIX_FILE = new URL('tests/fixtures/matrices/prompt.md', WORKSPACE_ROOT)
 const MANAGER_MATRIX_FILE = new URL('tests/fixtures/matrices/manager.md', WORKSPACE_ROOT)
@@ -938,3 +944,75 @@ export function appendRawManagerMatrixRow(
 		.filter((line) => !dropIds.some((id) => line.startsWith(`| ${id} `)))
 	return parseMatrix('manager', `${lines.join('\n')}\n${rawLine}\n`)
 }
+
+/** Declares the bounded TLA-ts concurrency models verified by `tests/tree.test.ts`. */
+export const TLA_CASES: readonly TLACase[] = Object.freeze([
+	{
+		name: 'promptClientConnection',
+		subjects: ['src/core/PromptClient.ts'],
+		deadlock: false,
+		invariants: [
+			'reusableAfterCleanEnd',
+			'atMostOneActiveStream',
+			'noStaleDisconnectOfCurrentEpoch',
+			'noConnectAfterDestroy',
+		],
+		states: 160,
+		controls: [
+			{
+				target: 'reusableAfterCleanEnd',
+				from: '\t\tstate.connected = false\n\t\tstate.connecting = false',
+				to: '\t\tstate.connected = false',
+			},
+			{
+				target: 'atMostOneActiveStream',
+				from: '\tif (state.streamEpoch !== 0) return\n\tstate.streamEpoch',
+				to: '\tstate.streamEpoch',
+			},
+			{
+				target: 'noStaleDisconnectOfCurrentEpoch',
+				from: '\tif (state.epoch !== 1) return\n\tstate.lastDisconnect',
+				to: '\tstate.lastDisconnect',
+			},
+			{
+				target: 'noConnectAfterDestroy',
+				from: '\tif (state.destroyed || state.epoch === 0) return\n\tif (state.streamEpoch !== 0) return',
+				to: '\tif (state.epoch === 0) return\n\tif (state.streamEpoch !== 0) return',
+			},
+		],
+	},
+	{
+		name: 'promptClientRender',
+		subjects: ['src/core/PromptClient.ts'],
+		deadlock: false,
+		invariants: [
+			'singleActiveRender',
+			'noPostAfterStop',
+			'activeClearedOnDrainExit',
+			'noErrorForStoppedActive',
+		],
+		states: 96,
+		controls: [
+			{
+				target: 'singleActiveRender',
+				from: '\tif (state.draining || state.destroyed || !state.queued) return',
+				to: '\tif (state.destroyed || !state.queued) return',
+			},
+			{
+				target: 'noPostAfterStop',
+				from: '\tif (state.stopped) return\n\tstate.lastPost',
+				to: '\tstate.lastPost',
+			},
+			{
+				target: 'activeClearedOnDrainExit',
+				from: '\tstate.active = false\n\tstate.activeCount = 0',
+				to: '\tstate.activeCount = 0',
+			},
+			{
+				target: 'noErrorForStoppedActive',
+				from: '\tif (state.stopped) return\n\tstate.lastError',
+				to: '\tstate.lastError',
+			},
+		],
+	},
+])
