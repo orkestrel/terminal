@@ -3,6 +3,7 @@ import {
 	TerminalCallFixture,
 	createHostileWireSchema,
 	createJSONResponse,
+	createManualTimer,
 	createPendingForm,
 	createRecordingTerminal,
 	createSSEResponse,
@@ -354,5 +355,143 @@ describe('PromptClient', () => {
 		client.destroy()
 		await client.connect()
 		expect(fetches.count).toBe(0)
+	})
+
+	it('allows manual reconnect after a clean stream end when reconnect is false', async () => {
+		const terminal = createRecordingTerminal()
+		const fetches = new TerminalCallFixture()
+		const client = createPromptClient({
+			url: 'http://localhost/prompts',
+			terminal,
+			reconnect: false,
+			fetch: async () => {
+				fetches.add()
+				return createSSEResponse([])
+			},
+		})
+		const events = createRecorders<PromptClientEventMap, 'connect'>(client.emitter, ['connect'])
+
+		await client.connect()
+		await client.connect()
+
+		expect(fetches.count).toBe(2)
+		expect(events.connect.count).toBe(2)
+		client.destroy()
+	})
+
+	it('keeps a replacement connection live when a stale aborted fetch settles', async () => {
+		const terminal = createRecordingTerminal()
+		const first = Promise.withResolvers<Response>()
+		const calls = new TerminalCallFixture()
+		const client = createPromptClient({
+			url: 'http://localhost/prompts',
+			terminal,
+			reconnect: false,
+			fetch: async (_input, init) => {
+				calls.add()
+				if (calls.count === 1) return first.promise
+				const stream = new ReadableStream<Uint8Array>({
+					start(controller) {
+						init?.signal?.addEventListener('abort', () => controller.close(), { once: true })
+					},
+				})
+				return new Response(stream, {
+					status: 200,
+					headers: { 'Content-Type': 'text/event-stream' },
+				})
+			},
+		})
+		const events = createRecorders<PromptClientEventMap, 'connect' | 'disconnect'>(client.emitter, [
+			'connect',
+			'disconnect',
+		])
+
+		const initial = client.connect()
+		client.disconnect()
+		const replacement = client.connect()
+		await waitForDelay()
+
+		expect(client.connected).toBe(true)
+		expect(events.connect.count).toBe(1)
+
+		first.reject(new DOMException('aborted', 'AbortError'))
+		await initial
+		await waitForDelay()
+
+		expect(client.connected).toBe(true)
+		expect(events.disconnect.count).toBe(0)
+		client.destroy()
+		await replacement
+	})
+
+	it('spawns only one stream when disconnect and connect run during reconnect backoff', async () => {
+		const terminal = createRecordingTerminal()
+		const timer = createManualTimer()
+		const fetches = new TerminalCallFixture()
+		const client = createPromptClient({
+			url: 'http://localhost/prompts',
+			terminal,
+			reconnect: true,
+			delay: 1_000,
+			timer: timer.handler,
+			fetch: async (_input, init) => {
+				fetches.add()
+				if (fetches.count === 1) throw new Error('dropped')
+				const stream = new ReadableStream<Uint8Array>({
+					start(controller) {
+						init?.signal?.addEventListener('abort', () => controller.close(), { once: true })
+					},
+				})
+				return new Response(stream, {
+					status: 200,
+					headers: { 'Content-Type': 'text/event-stream' },
+				})
+			},
+		})
+
+		const first = client.connect()
+		await waitForDelay()
+		expect(timer.pending).toBe(1)
+
+		client.disconnect()
+		const second = client.connect()
+		timer.flush()
+		await waitForDelay()
+
+		expect(fetches.count).toBe(2)
+		client.destroy()
+		await Promise.allSettled([first, second])
+	})
+
+	it('ignores a stale fetch resolution after disconnect without emitting connect or scheduling reconnect', async () => {
+		const terminal = createRecordingTerminal()
+		const timer = createManualTimer()
+		const first = Promise.withResolvers<Response>()
+		const stream = new ReadableStream<Uint8Array>({ start() {} })
+		const client = createPromptClient({
+			url: 'http://localhost/prompts',
+			terminal,
+			reconnect: true,
+			delay: 1_000,
+			timer: timer.handler,
+			fetch: async () => first.promise,
+		})
+		const events = createRecorders<PromptClientEventMap, 'connect'>(client.emitter, ['connect'])
+
+		const opening = client.connect()
+		client.disconnect()
+		first.resolve(
+			new Response(stream, {
+				status: 200,
+				headers: { 'Content-Type': 'text/event-stream' },
+			}),
+		)
+		await opening
+		await waitForDelay()
+
+		expect(client.connected).toBe(false)
+		expect(events.connect.count).toBe(0)
+		expect(timer.pending).toBe(0)
+		client.destroy()
 	})
 })

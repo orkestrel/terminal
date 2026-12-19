@@ -77,6 +77,7 @@ export class PromptClient implements PromptClientInterface {
 	#connected = false
 	#destroyed = false
 	#draining = false
+	#epoch = 0
 	#warnedInsecureToken = false
 	readonly #seen = new Set<string>()
 	readonly #queue = new Map<string, FormSchema>()
@@ -109,20 +110,26 @@ export class PromptClient implements PromptClientInterface {
 	async connect(): Promise<void> {
 		if (this.#destroyed || this.#connecting) return
 		this.#connecting = true
-		while (this.#connecting && !this.#destroyed) {
-			try {
-				await this.#stream()
-			} catch (error) {
-				this.#markDisconnected()
-				if (this.#destroyed || isAbortError(error)) return
-				this.#emitter.emit('error', error)
+		const epoch = (this.#epoch += 1)
+		try {
+			while (this.#epoch === epoch && !this.#destroyed) {
+				try {
+					await this.#stream(epoch)
+				} catch (error) {
+					if (this.#epoch === epoch) this.#markDisconnected()
+					if (this.#epoch !== epoch || this.#destroyed || isAbortError(error)) return
+					this.#emitter.emit('error', error)
+				}
+				if (!this.#reconnect || this.#epoch !== epoch || this.#destroyed) return
+				await this.#wait(this.#delay)
 			}
-			if (!this.#reconnect || !this.#connecting || this.#destroyed) return
-			await this.#wait(this.#delay)
+		} finally {
+			if (this.#epoch === epoch) this.#connecting = false
 		}
 	}
 
 	disconnect(): void {
+		this.#epoch += 1
 		this.#connecting = false
 		this.#controller?.abort()
 		this.#controller = undefined
@@ -142,7 +149,7 @@ export class PromptClient implements PromptClientInterface {
 		this.#emitter.destroy()
 	}
 
-	async #stream(): Promise<void> {
+	async #stream(epoch: number): Promise<void> {
 		if (this.#token !== undefined && isInsecureRemote(this.url) && !this.#warnedInsecureToken) {
 			this.#warnedInsecureToken = true
 			this.#emitter.emit(
@@ -156,6 +163,10 @@ export class PromptClient implements PromptClientInterface {
 			headers: this.#headers({ Accept: ACCEPT_EVENT_STREAM }),
 			signal: controller.signal,
 		})
+		if (this.#epoch !== epoch || this.#destroyed) {
+			void response.body?.cancel().catch(() => undefined)
+			return
+		}
 		if (!response.ok) throw new Error(`broker returned ${String(response.status)}`)
 		const body = response.body
 		if (body === null) throw new Error('broker sent no stream')
@@ -169,17 +180,17 @@ export class PromptClient implements PromptClientInterface {
 		try {
 			for (;;) {
 				const { done, value } = await reader.read()
-				if (done) break
+				if (done || this.#epoch !== epoch || this.#destroyed) break
 				for (const event of parser.parse(decoder.decode(value, { stream: true }))) {
 					this.#handle(event)
-					if (!this.#connecting) break
+					if (this.#epoch !== epoch || this.#destroyed) break
 				}
-				if (!this.#connecting) break
+				if (this.#epoch !== epoch || this.#destroyed) break
 			}
 		} finally {
 			reader.releaseLock()
 		}
-		this.#markDisconnected()
+		if (this.#epoch === epoch) this.#markDisconnected()
 	}
 
 	#handle(event: SSEEvent): void {
