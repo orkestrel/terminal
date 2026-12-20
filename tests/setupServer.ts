@@ -27,6 +27,7 @@ import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { strip } from '@orkestrel/console'
 import {
+	buildMatrixTransitions,
 	createRecorder,
 	filterMatrixDistinct,
 	parseMatrix,
@@ -630,7 +631,7 @@ export function appendRawPromptMatrixRow(rawLine: string, dropIds: readonly stri
 }
 
 /** Lists all lifecycle states modeled for `TerminalManager`. */
-export const MANAGER_STATES: readonly string[] = Object.freeze([
+export const MANAGER_STATES: readonly ManagerLifecycleState[] = Object.freeze([
 	'idle',
 	'mounted',
 	'asking',
@@ -638,7 +639,7 @@ export const MANAGER_STATES: readonly string[] = Object.freeze([
 ])
 
 /** Lists all lifecycle operations modeled for `TerminalManager`. */
-export const MANAGER_OPERATIONS: readonly string[] = Object.freeze([
+export const MANAGER_OPERATIONS: readonly ManagerLifecycleEvent[] = Object.freeze([
 	'add',
 	'askValid',
 	'askUnknown',
@@ -849,46 +850,11 @@ export function readManagerMatrix(): Matrix {
 	return readMatrix(MATRIX_DIRECTORY, 'manager')
 }
 
-function narrowManagerState(value: string): ManagerLifecycleState {
-	if (value === 'idle' || value === 'mounted' || value === 'asking' || value === 'destroyed') {
-		return value
-	}
-	throw new Error(`Invalid manager state: ${value}`)
-}
-
-function narrowManagerEvent(value: string): ManagerLifecycleEvent {
-	if (
-		value === 'add' ||
-		value === 'askValid' ||
-		value === 'askUnknown' ||
-		value === 'askCycle' ||
-		value === 'answerValid' ||
-		value === 'remove' ||
-		value === 'destroy'
-	) {
-		return value
-	}
-	throw new Error(`Invalid manager event: ${value}`)
-}
-
 /** Builds typed `StateTransition` records for all 28 `TerminalManager` `(from × event)` cells. */
 export function buildManagerTransitions(): ReadonlyArray<
 	StateTransition<ManagerLifecycleState, ManagerLifecycleEvent>
 > {
-	const matrix = readManagerMatrix()
-	return MANAGER_STATES.flatMap((fromValue) =>
-		MANAGER_OPERATIONS.map((eventValue) => {
-			const from = narrowManagerState(fromValue)
-			const event = narrowManagerEvent(eventValue)
-			const resolved = resolveMatrix(matrix, { from, event }, 'today')
-			return {
-				name: `${from} --(${event})--> ${String(resolved.to)}`,
-				from,
-				event,
-				to: narrowManagerState(String(resolved.to)),
-			}
-		}),
-	)
+	return buildMatrixTransitions(readManagerMatrix(), MANAGER_STATES, MANAGER_OPERATIONS, 'today')
 }
 
 /** Builds executable `StateScenario` records covering all 28 `TerminalManager` transitions. */
