@@ -88,7 +88,7 @@
 		"@orkestrel/contract": "^0.0.33",
 		"@orkestrel/database": "^0.0.40",
 		"@orkestrel/emitter": "^0.0.25",
-		"@orkestrel/form": "^0.0.30",
+		"@orkestrel/form": "^0.0.31",
 		"@orkestrel/sse": "^0.0.24"
 	},
 	"devDependencies": {
