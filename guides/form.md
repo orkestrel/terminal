@@ -54,7 +54,7 @@ worked through in [Controls](#controls).
 | `FormSchema`    | interface | `{ name?, label?, help?, groups?, fields }`                                                                                                                                                   | Describes everything a form asks.                                                             |
 | `FormGroup`     | interface | `{ name, label, help? }`                                                                                                                                                                      | Represents a named section of a form.                                                         |
 | `FormField`     | type      | `TextField \| EditorField \| PasswordField \| NumberField \| DateField \| TimeField \| DatetimeField \| ColorField \| ConfirmField \| SelectField \| CheckboxField \| ListField \| FileField` | Represents any field a schema can declare.                                                    |
-| `FieldBase`     | interface | `{ name, label?, help?, group?, hidden?, disabled?, locked?, rule?, meta? }`                                                                                                                  | Declares what every field carries, whatever its control.                                      |
+| `FieldBase`     | interface | `{ name, label?, help?, message?, group?, hidden?, disabled?, locked?, rule?, meta? }`                                                                                                        | Declares what every field carries, whatever its control.                                      |
 | `FieldControl`  | type      | `'text' \| 'editor' \| 'password' \| 'number' \| 'date' \| 'time' \| 'datetime' \| 'color' \| 'confirm' \| 'select' \| 'checkbox' \| 'list' \| 'file'`                                        | Names the control a field presents to the person answering it.                                |
 | `FieldChoice`   | interface | `{ value, label, help?, disabled? }`                                                                                                                                                          | Represents one option a `select` or `checkbox` field offers.                                  |
 | `TextField`     | interface | `{ control, default?, placeholder? }`                                                                                                                                                         | Represents a single line of text.                                                             |
@@ -223,7 +223,8 @@ owned value rather than the caller's.
 
 ### Native browser binding
 
-The browser entry publishes the controlled native form and its host readers.
+The browser entry publishes the controlled native form, its host readers, and the markup reader
+that projects a native `form` into a schema and answer set.
 
 | Name                   | Kind      | Signature                                                                                                                                                                                                                    | Summary                                                                                     |
 | ---------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -234,6 +235,7 @@ The browser entry publishes the controlled native form and its host readers.
 | `FormBindingInterface` | interface | `{ element, document, destroyed, emitter, read(), refresh(), destroy() }`                                                                                                                                                    | Declares a native form's borrowed document and synchronization lifecycle.                   |
 | `FormBindingAttribute` | interface | `{ original, value }`                                                                                                                                                                                                        | Records an attribute's authored value and the binding's last contribution.                  |
 | `FormBindingValidity`  | interface | `{ original, value }`                                                                                                                                                                                                        | Records the binding's custom-validity contribution beside the authored message.             |
+| `FormProjection`       | interface | `{ schema, values }`                                                                                                                                                                                                         | Holds the schema and the answers that a native form's markup declares.                      |
 | `FormBinding`          | class     | `new (element: HTMLFormElement, document: FormInterface, options?: FormBindingOptions) => FormBindingInterface`                                                                                                              | Implements a controlled native form over a borrowed document.                               |
 | `FormBindingError`     | class     | `new (code: FormBindingErrorCode, message: string, context?: Readonly<Record<string, unknown>>) => FormBindingError`                                                                                                         | Reports an incompatible control, overlapping submission, or native DOM failure.             |
 | `createFormBinding`    | function  | `(element: HTMLFormElement, document: FormInterface, options?: FormBindingOptions) => FormBindingInterface`                                                                                                                  | Creates a native form binding exposed through its lifecycle interface.                      |
@@ -241,9 +243,16 @@ The browser entry publishes the controlled native form and its host readers.
 | `isFormControl`        | function  | `(value: unknown) => value is FormControl`                                                                                                                                                                                   | Checks whether a value is a native answer control.                                          |
 | `matchesFormControls`  | function  | `(field: FormField, controls: readonly FormControl[]) => boolean`                                                                                                                                                            | Checks a native control population against a field's declared value shape.                  |
 | `matchesNativeNumber`  | function  | `(control: FormControl, value: FieldValue \| undefined) => boolean`                                                                                                                                                          | Checks whether a numeric control's own text already parses to the document's number.        |
-| `readNativeMessages`   | function  | `(control: FormControl, errors: readonly FieldError[]) => readonly string[]`                                                                                                                                                 | Reads native constraint messages not already reported by document rules.                    |
+| `readNativeMessages`   | function  | `(control: FormControl, errors: readonly FieldError[], message?: string) => readonly string[]`                                                                                                                               | Reads native constraint messages not already reported by document rules.                    |
 | `readFormControls`     | function  | `(field: FormField, controls: readonly FormControl[]) => FieldValue \| undefined`                                                                                                                                            | Reads one compatible native population using the document's blank-to-absence semantics.     |
 | `resetFormControls`    | function  | `(controls: readonly Element[]) => void`                                                                                                                                                                                     | Returns native controls to the defaults their markup declares, as a native form reset does. |
+| `readLabelText`        | function  | `(element: Element) => string \| undefined`                                                                                                                                                                                  | Reads the person-visible label text of an element without nested answer controls.           |
+| `readControlLabel`     | function  | `(control: FormControl) => string \| undefined`                                                                                                                                                                              | Reads the person-visible label text of one native control.                                  |
+| `readFieldsetLabel`    | function  | `(controls: readonly FormControl[]) => string \| undefined`                                                                                                                                                                  | Reads the first legend of the nearest fieldset that contains every control in a group.      |
+| `collectFormControls`  | function  | `(element: HTMLFormElement) => ReadonlyMap<string, readonly FormControl[]>`                                                                                                                                                  | Collects named native answer controls from a form in `element.elements` order.              |
+| `readFormInput`        | function  | `(name: string, control: HTMLInputElement) => FormField`                                                                                                                                                                     | Reads one native input element into its schema field declaration.                           |
+| `readFormField`        | function  | `(name: string, controls: readonly FormControl[]) => FormField`                                                                                                                                                              | Reads one named native control population into its schema field declaration.                |
+| `readForm`             | function  | `(element: HTMLFormElement) => FormProjection`                                                                                                                                                                               | Reads a native form's markup and live answers into a sound schema and value projection.     |
 
 The standalone reader uses the same admission rules as the binding.
 
@@ -277,6 +286,38 @@ price.type = 'number'
 price.value = '1.50'
 matchesNativeNumber(price, 1.5) // true — the binding leaves '1.50' in place
 matchesNativeNumber(price, 1.25) // false — the binding writes '1.25'
+```
+
+The markup reader exposes both the whole-form projection (`readForm`) and its composed control
+readers for inspecting labels, fieldsets, populations, and individual fields.
+
+```ts
+import {
+	collectFormControls,
+	readControlLabel,
+	readFieldsetLabel,
+	readForm,
+	readFormField,
+	readFormInput,
+	readLabelText,
+} from '@orkestrel/form/browser'
+
+const element = document.createElement('form')
+element.innerHTML =
+	'<label>Email<input type="email" name="email" value="ada@example.test" required></label><fieldset><legend>Topics</legend><label><input type="checkbox" name="topics" value="news" checked>News</label><label><input type="checkbox" name="topics" value="tips">Tips</label></fieldset>'
+collectFormControls(element).has('email') // true
+const label = element.querySelector('label')
+const email = element.querySelector<HTMLInputElement>('input[name="email"]')
+const topics = Array.from(element.querySelectorAll<HTMLInputElement>('input[name="topics"]'))
+if (label !== null) readLabelText(label) // 'Email'
+if (email !== null) {
+	readControlLabel(email) // 'Email'
+	readFormInput('email', email) // { control: 'text', name: 'email', label: 'Email', rule: { required: true } }
+}
+readFieldsetLabel(topics) // 'Topics'
+readFormField('topics', topics).control // 'checkbox'
+const projection = readForm(element)
+projection.values // { email: 'ada@example.test', topics: ['news'] }
 ```
 
 ## Controls
@@ -508,9 +549,11 @@ const topics: CheckboxField = {
 `ListField` holds an ordered array of free-text strings, including duplicates. `required` rejects
 absence and an empty array. `minimum` and `maximum` are nonnegative integer entry counts; the
 minimum cannot exceed `LIST_LIMIT`, and a required list cannot have a zero maximum. String rules
-check each entry. Their messages prefix the failing value, quoted with JSON escaping, and retain
-the rule name for native-message deduplication. Failures appear in rule order, then entry order.
-`custom` runs once against the whole array, after the named rules.
+check each entry. Without a non-empty `FieldBase.message`, their messages prefix the failing value,
+quoted with JSON escaping, and retain the rule name for native-message deduplication; failures
+appear in rule order, then entry order. With a non-empty `FieldBase.message`, the first failed named
+rule reports that sentence verbatim with no entry prefix. `custom` runs once against the whole
+array, after the named rules.
 
 Declare a recipient list with an email constraint.
 
@@ -832,6 +875,11 @@ evaluateField(to, 'ada@example.com, nope', {})
 replacement is substituted with the rule's operand exactly as it is in `RULE_MESSAGES`. `custom` is
 absent from `FieldRuleName` because a custom rule supplies its own message and nothing keyed by a
 rule name would ever be read for it.
+
+`FieldBase.message` is one sentence for one field. It outranks `FormOptions.messages` and
+`RULE_MESSAGES`, is used verbatim with no `{limit}` substitution and no entry prefix, and a field
+that declares it reports its first failed named rule alone. A `custom` validator and `invalidate`
+keep their own words. An empty `message` counts as none.
 
 ### Patterns and where trust lives
 
@@ -1546,16 +1594,99 @@ responsibility; use the receipt's signal where the transport supports cancellati
 
 ## Native binding
 
-The binding borrows one document. Construction paints its answers into controls, including controls
+The binding borrows one document, whether its schema is written by hand or projected from the
+form's markup through `readForm`. Construction paints its answers into controls, including controls
 associated through the native `form` attribute. Unknown names and submitters stay outside the schema.
 Missing controls keep their logical answers. Incompatible controls and duplicate scalar controls
 raise a `CONTROL` binding error before answers or native values change. Radio and checkbox groups
 are supported; a confirm field uses one checkbox. Native input and change events import answers,
 and focusout touches the field. Explicit `read()` and `refresh()` also rediscover membership.
 A mutation observer follows membership, association, and native constraint attributes without polling.
-During mutation-driven painting, a focused text input or textarea whose value changed since its last
-projection keeps that edit until the input event reads it. Explicit document fills and refreshes still
-project the document's answer. Replacement controls receive the document's value.
+A field whose controls differ from what the binding last wrote or read there holds an unread change,
+and the binding leaves the whole field as it stands until the next read imports it. A control that a
+script writes without an event counts too. A fill of that field, a clear, and a `refresh()` call write
+the document's answer over the change; a fill of another field and every other document event keep it.
+A locked field and a settled document always show the document's answer. So does a control that joins
+or replaces another, an option list that the page rebuilds, and a radio group that a picked radio
+joins or leaves.
+
+A fill that repeats the held answer emits no `fill` event, so the binding keeps the change and the
+next read imports it. To refuse a choice in a `click` listener, call `refresh()` after the fill.
+
+A field whose read throws, such as a pick of more files than one answer can hold, also stays as it
+stands. The `error` event reports the failure, other fields still import their changes, and a submit
+refuses with the same error.
+
+### Read a form from native markup
+
+Use `readForm` to project a native `form` element's controls into a `FormProjection` carrying an
+audited `schema` with no `default` entries and the live `values` the controls hold at the read.
+Seed `createForm` with `{ values }` so the document opens with what the page held at the read,
+including empty controls and unchecked checkboxes (`false`), and so `createFormBinding` writes no
+markup default back over an emptied or bad-input control. Because the schema carries no `default`,
+clearing the document (`model.clear()`) returns each bound answer to what the page held at the read
+(or to the last accepted submission's baseline), and resetting the native form (`element.reset()`)
+returns bound controls to that same baseline while restoring unbound controls to their markup
+defaults. Overlay page-specific checks on the projected fields through `custom` rules before
+constructing the document.
+
+```ts
+import { createForm } from '@orkestrel/form'
+import { createFormBinding, readForm } from '@orkestrel/form/browser'
+
+const element = document.createElement('form')
+element.innerHTML =
+	'<label>View name<input name="view" required minlength="3"></label><label>Email<input type="email" name="email" value="ada@example.test" required></label><button type="submit">Save</button>'
+document.body.append(element)
+
+const { schema, values } = readForm(element)
+const model = createForm(
+	{
+		...schema,
+		fields: schema.fields.map((field) =>
+			field.name === 'view'
+				? {
+						...field,
+						rule: {
+							...field.rule,
+							custom: (entry) => (entry === 'All' ? 'That name is taken.' : true),
+						},
+					}
+				: field,
+		),
+	},
+	{ values },
+)
+const binding = createFormBinding(element, model)
+```
+
+`required` is the only native constraint repeated in the projected schema, and only on controls
+where the binding turns blanks or empty selections into absence (`text`, `search`, `email`, `url`,
+`tel`, `password`, `number`, `range`, `date`, `time`, `datetime-local`, `textarea`, single
+`select`, `select[multiple]`, and radio groups when any member declares `required`). Repeating
+`required` causes whitespace-only text and empty `list` controls to fail in the document before a
+receipt forms, even where HTML considers a space-filled `textarea` valid.
+
+Every other native constraint stays on its control, where the binding reads it through
+`readNativeMessages`: `email` and `url` type checks, `min`, `max`, `minlength`, `maxlength`,
+`step`, `pattern`, `accept`, `readonly`, native disablement, authored custom validity, and
+`required` on lone checkboxes (`confirm`), checkbox groups, and `file` inputs. Leaving those checks
+native avoids conflicts between core's lexical `email` dot check, unanchored `pattern`, and
+zero-based `step` versus the platform's own rules.
+
+`readForm` writes nothing to the page and throws a `FormBindingError` coded `CONTROL` naming the
+offending control or field when markup cannot project cleanly:
+
+- an input of type `month` or `week`, which the binding does not admit;
+- a name shared by two scalar controls or by controls of different kinds;
+- a nameless answer control declaring `required`, `pattern`, `min`, `max`, `step`, `minlength`, or
+  `maxlength`, because binding-owned `novalidate` would silence that check;
+- a form declaring no named answer controls, because a schema needs at least one field;
+- any projected schema or value refused by `auditSchema` or `matchesField`, such as duplicate
+  choice values or a refused `__proto__` field name.
+
+A control holding native bad input contributes no entry to `values` and throws no refusal. The
+binding clears that unreadable text when it opens, because it paints the absent answer.
 
 ### Bind an editable native form
 
@@ -1618,13 +1749,21 @@ including effects triggered by core changes, so a presentation adapter can apply
 
 ### Reveal a refused field
 
-An invalid submission focuses only a control a person can reach. A field whose control sits on
-another page, behind a search, or in a hidden pane has none. Supply `reveal` to bring that field
-into the document. A refused field a person can already reach takes focus first, and the hook does
-not run. When none is reachable, the binding calls the hook with each refused field's name in order,
-rediscovers controls after each call, and focuses the first field the hook made reachable. The hook
-returns nothing and the binding awaits nothing; a host whose reveal finishes later focuses the
-field itself. A throw reaches the binding's `error` event and focuses nothing.
+A refused submission or an aborted binding submission focuses only a control a person can reach. A
+field whose control sits on another page, behind a search, or in a hidden pane has none. Supply
+`reveal` to bring that field into the document. A refused field a person can already reach takes
+focus first, and the hook does not run. When none is reachable, the binding calls the hook with each
+refused field's name in order, rediscovers controls after each call, and focuses the first field the
+hook made reachable. The hook returns nothing and the binding awaits nothing; a host whose reveal
+finishes later focuses the field itself. A throw reaches the binding's `error` event and focuses
+nothing.
+
+A server can refuse a submission that passed its checks. Call `invalidate` for each refused field
+and `abort` the receipt in the same task, in either order. The binding then focuses the first of
+those fields, through the same search and the same `reveal` hook. It moves focus only while focus
+stands where it stood at the submission, on `body`, or nowhere, so a person who went on to another
+field stays there. An abort that leaves no error without a rule moves nothing, and so does an abort
+that an `accept`, a `clear`, an `abandon`, a `destroy`, or a later preparation overtakes.
 
 ```ts
 import { createFormBinding } from '@orkestrel/form/browser'
@@ -1640,6 +1779,8 @@ const binding = createFormBinding(element, model, {
 Native and document validation remain distinct sources. A named rule's message replaces feedback
 for that native constraint. Required, bounds, length, step, pattern, email, and URL failures match
 by rule identity, never localized text. A lone uncovered failure keeps the platform's message.
+A field that declares a non-empty `message` shows that sentence for every native constraint and for
+bad input, one time, beside any authored custom validity.
 Competing native failures receive separate constraint-specific sentences, so an uncovered failure
 cannot repeat a covered rule's sentence. Authored custom validity retains its exact text, and bad
 input retains a failure message. Native step feedback does not assume a zero step base.
@@ -1690,7 +1831,9 @@ const binding = createFormBinding(element, model, {
 
 Given a mounted Veneer `tags` instance, bind its native select and presenting input. The tags
 component commits free text with native input and change events. Initialize it before binding so
-the presenting input has no submitted name.
+the presenting input has no submitted name; `readForm` then projects the `select[multiple]` as a
+`list` field and skips the unconstrained nameless presenting input when a page reads its schema
+from markup, or you can declare the schema explicitly as shown in the following example.
 
 ```ts
 import { createForm } from '@orkestrel/form'
@@ -1771,21 +1914,34 @@ window.addEventListener(
 
 The browser admits text, search, email, URL, telephone, hidden, password, textarea, number, range,
 date, time, datetime-local, color, confirm, radio, single select, multiple select, checkbox groups,
-and file inputs. Blank strings become absence through the core's answer predicate; false, zero, and
+and file inputs. `readForm` projects that same set from native markup, reading controls in
+`element.elements` order (including external `form=` controls), mapping `select[multiple]` to
+`list`, single `select` to an open `select` with nonblank option choices, lone checkboxes to
+`confirm`, checkbox groups to `checkbox` labelled by the nearest shared `fieldset` legend, radio
+groups to a closed `select`, and hidden inputs to `text` with `hidden: true`. Wrapping `<label>`
+and `<legend>` elements strip nested answer controls so field labels carry only the words a person
+reads. Blank strings become absence through the core's answer predicate; false, zero, and
 empty lists remain answers. A password field accepts both `password` and `text` inputs, so a reveal
-toggle retains discovery, validation, and summary links without mirroring the value.
+toggle retains discovery, validation, and summary links without mirroring the value; `readForm`
+also projects a `text` input whose `autocomplete` carries `current-password` or `new-password` as a
+`password` field so reading a revealed password keeps the same contract.
 A number or range input whose own text parses to the document's number keeps that text, so a typed
 `1.50` survives every projection of `1.5`, and a different number rewrites it. The comparison reads
 the input's own locale-independent value with the document's equality, and blank text never matches.
 Numeric bad input remains a native error and never becomes NaN or a
-valid absent answer. Explicit refresh discards that unreadable native text and repaints the document's
+valid absent answer; `readForm` writes no `default` into the projected schema and omits a bad-input
+control from `values` without refusing it, so opening the binding never restores a markup default
+over an emptied or bad-input control.
+Explicit refresh discards that unreadable native text and repaints the document's
 answer; ordinary input, touch, and submit keep the text available for correction. Native constraints
 still apply, including authored custom errors. Compatible
 required and numeric/temporal bounds are reflected when appropriate; presence-only required never
 becomes must-be-checked for confirm or must-be-nonempty for a list.
 
 Native disabled controls, including disabled fieldsets with their first-legend exception, exclude
-a mounted field when every control in its group is disabled. A partially disabled choice group reads
+a mounted field when every control in its group is disabled. `readForm` writes neither `disabled`
+nor `locked` into the projected schema so native attributes retain live authority while `values`
+still carries each control's value. A partially disabled choice group reads
 its enabled controls. Declared and observable application disables retain their logical authority.
 The binding reverses only its own native exclusion. Repeating disable while the field is already
 excluded is the core's no-op; it does not acquire a second exclusion lease. A removed population
@@ -2100,8 +2256,9 @@ form.submit().success // true
 These invariants hold across [`src/core`](../src/core) and this guide.
 
 1. **Documented surface equals exported surface.** Every row in the `## Surface` tables is a real
-   barrel export of `src/core`, and every barrel export is a row — both directions, exhaustively.
-   Nothing in this module is internal, so the parity suite's internal list is empty.
+   barrel export of `src/core` or `src/browser`, and every barrel export is a row — both
+   directions, exhaustively. Nothing in this module is internal, so the parity suite's internal
+   list is empty.
 2. **Documented methods equal interface methods.** The `## Methods` table for `FormInterface` lists
    exactly its call-signature members, and the `Form` class implements every one and adds no public
    behavior beyond them.
@@ -2174,6 +2331,12 @@ These invariants hold across [`src/core`](../src/core) and this guide.
     spelling, never against a calendar, so `'2026-02-31'` is a valid `date` value here. Bounds also
     compare lexically, so operands and values must use the same precision; `'09:00'` sorts before
     `'09:00:00'`.
+15. **Markup projection stays sound and non-mutating.** `readForm` writes nothing to the page,
+    repeats `required` alone where mapped, and refuses incompatible or constrained nameless
+    controls with a `FormBindingError` coded `CONTROL`. Every returned `FormProjection` passes
+    `auditSchema` with no finding, passes `matchesField` for every value, opens through
+    `createForm(schema, { values })`, and binds the same element through `createFormBinding` with
+    no `CONTROL` error and no changed answer on the page.
 
 ## Concept inventory
 
@@ -2182,52 +2345,54 @@ boundary taken on evidence, not an omission — so a reader can tell a boundary 
 next change knows what it is reopening. `Layer` names who owns the concept, and a row reading
 **seam** is one this package answers today through a mechanism it already exposes.
 
-| Concept                                | Layer         | Why it sits there                                                                                                                                                                                                                                                                     |
-| -------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Derived `hidden`                       | out           | A `hidden` computed from siblings turns a declared fact into a derived one, which puts a recompute pass back in front of every read — the `check` this design removed. `hidden` stays what the schema said.                                                                           |
-| Required when a sibling says so        | seam          | `custom` runs after the named rules and on an absent value, so a required-when rule is one validator reading `values`. The unanswered field carries both messages when both fail.                                                                                                     |
-| Relevance, when a field stops applying | seam          | A field that no longer applies goes out of the form with `disable` and comes back with `enable`: not evaluated, not submitted, and its invalidation held meanwhile.                                                                                                                   |
-| Repeating field arrays                 | out           | A field group answered many times over. It changes `FormValues` from a flat record into a tree, and every rule, guard, parser, and error path with it.                                                                                                                                |
-| Wizards and multi-step                 | host          | Pages, ordering, and progress are presentation. A wizard is several forms and a host that sequences them.                                                                                                                                                                             |
-| Pagination                             | host          | Sections of one long form are presentation for the same reason a wizard is, and `group` already carries the arrangement a host paginates on.                                                                                                                                          |
-| `month` and `week`                     | out           | More temporal controls with more lexical patterns and no new idea. They join when a real consumer asks for one.                                                                                                                                                                       |
-| Temporal `step`                        | out           | `step` is number-only. A temporal step means intervals over calendar arithmetic, which is the same calendar this package deliberately does not carry.                                                                                                                                 |
-| Presentation hints                     | renderer      | Switch, radio, and range are affordances for questions already modelled as `confirm`, `select`, and `number`. A hint here would be product policy; `meta` is the carrier when a host must ship one anyway. See [Rendering](#rendering) for the catalog category each control maps to. |
-| Input masks                            | renderer      | A mask is how characters are typed and shown as they are typed. `pattern` states what the finished value must be, which is the part that has to travel.                                                                                                                               |
-| Accessibility IDs                      | renderer      | `label` and `help` are the strings an accessible control needs. The `id`s tying them to inputs belong to the layer that owns the elements and their uniqueness.                                                                                                                       |
-| First-error focus                      | renderer      | `errors` is ordered by schema then rule, so the first error is the first entry. Which element takes focus is a decision only a renderer can make.                                                                                                                                     |
-| File bytes                             | host          | A `file` value is names. Bytes are a transport concern with a host-specific representation, and putting them in the document would make the document unserializable.                                                                                                                  |
-| Async validation                       | host          | Every rule here is synchronous, so `errors` stays current after every mutation. An async check is the host's attempt, reported through `invalidate` on refusal — `submit` is the commit, never the attempt.                                                                           |
-| Validation timing and debounce         | host          | `errors` is current after every mutation, so when to _show_ it is policy over `touched` and the host's own timers rather than a mode inside the form.                                                                                                                                 |
-| Warnings and first-error-only modes    | host          | Every failure is an error and `errors` carries all of them in order. A severity axis, or a switch that reports only the first, is display policy applied over that list.                                                                                                              |
-| Server-error bags                      | host          | A map of field names to server messages is a loop over `invalidate`, which already holds one external failure per field and drops it when the field is refilled.                                                                                                                      |
-| Form-level validators                  | seam          | A rule about the form as a whole. `custom` already reads every answer, so the same check runs today attached to the field it would fail.                                                                                                                                              |
-| Address lists                          | seam          | `ListField` holds free-text arrays; its `email` rule checks every address and names failures.                                                                                                                                                                                         |
-| Group-level disable                    | seam          | `disable` takes no group argument. A host expands a group from the schema in one line, and a second way to name the same set is a second thing to keep consistent.                                                                                                                    |
-| Computed fields                        | host          | A field deriving its value from siblings would be a second writer of `values` and could disagree with `fill`. The host computes and fills, so one writer stays one writer.                                                                                                            |
-| Async and live choices                 | host          | `choices` is data in the schema. A list fetched or filtered while somebody types is the host building a new schema, which `parseForm` audits for it.                                                                                                                                  |
-| Drafts and autosave                    | host          | `values` is readable at any moment and `parseValues` reads a stored record back, so persistence is a host loop over `values` and `parseValues` with the host's own storage and cadence.                                                                                               |
-| Undo and history                       | host          | The form holds live answers and `baseline` holds acknowledged answers. A history stack and its retention policy belong to the host.                                                                                                                                                   |
-| Schema migration                       | host          | Versioning a stored schema and moving old answers onto a new one is the host's data problem. `parseForm` and `parseValues` are the gates on each side of it.                                                                                                                          |
-| Trim and normalize                     | binding       | The form stores what it is given. Trimming, case folding, and Unicode normalization belong to the binding, and `matchesAnswer` is where a value that is blank after trimming becomes absence.                                                                                         |
-| Localization                           | host          | `FormOptions.messages` replaces a rule's copy, and `label` and `help` are the schema author's strings. Locale selection, plurals, and message catalogs are the host's.                                                                                                                |
-| Value localization                     | binding       | A `date` value is the control's own ISO string and a `number` is a number. Reading `31/12/2026` or `1.234,5` from a person is the binding's parse, and it fills the parsed value.                                                                                                     |
-| Group and choice `meta`                | out           | `meta` is on `FieldBase` alone, because a field carrier is what the first consumer asked for. The exact guards refuse it on `FormGroup` and `FieldChoice` until one asks.                                                                                                             |
-| Constraint-API binding                 | `src/browser` | Reflecting `required` and `minimum` onto real elements, and reading `validity` back, is binding work. It belongs where the elements are.                                                                                                                                              |
-| `FormData` and duplicate names         | `src/browser` | Several values under one name, the submitter button, and the `FormData` encoding are host wire formats. `FormValues` holds one answer per field name by design.                                                                                                                       |
-| Browser binding                        | `src/browser` | The native binding projects an existing document, admits native submission and reset, and owns neutral validation feedback. Applications retain persistence and navigation policy.                                                                                                    |
-| Terminal adoption                      | terminal      | A terminal driver parking a whole form rather than one prompt belongs in the terminal package, on the same `answer` promise this document already exposes.                                                                                                                            |
+| Concept                                | Layer         | Why it sits there                                                                                                                                                                                                                                                                           |
+| -------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Derived `hidden`                       | out           | A `hidden` computed from siblings turns a declared fact into a derived one, which puts a recompute pass back in front of every read — the `check` this design removed. `hidden` stays what the schema said.                                                                                 |
+| Required when a sibling says so        | seam          | `custom` runs after the named rules and on an absent value, so a required-when rule is one validator reading `values`. The unanswered field carries both messages when both fail.                                                                                                           |
+| Relevance, when a field stops applying | seam          | A field that no longer applies goes out of the form with `disable` and comes back with `enable`: not evaluated, not submitted, and its invalidation held meanwhile.                                                                                                                         |
+| Repeating field arrays                 | out           | A field group answered many times over. It changes `FormValues` from a flat record into a tree, and every rule, guard, parser, and error path with it.                                                                                                                                      |
+| Wizards and multi-step                 | host          | Pages, ordering, and progress are presentation. A wizard is several forms and a host that sequences them.                                                                                                                                                                                   |
+| Pagination                             | host          | Sections of one long form are presentation for the same reason a wizard is, and `group` already carries the arrangement a host paginates on.                                                                                                                                                |
+| `month` and `week`                     | out           | More temporal controls with more lexical patterns and no new idea. They join when a real consumer asks for one.                                                                                                                                                                             |
+| Temporal `step`                        | out           | `step` is number-only. A temporal step means intervals over calendar arithmetic, which is the same calendar this package deliberately does not carry.                                                                                                                                       |
+| Presentation hints                     | renderer      | Switch, radio, and range are affordances for questions already modelled as `confirm`, `select`, and `number`. A hint here would be product policy; `meta` is the carrier when a host must ship one anyway. See [Rendering](#rendering) for the catalog category each control maps to.       |
+| Input masks                            | renderer      | A mask is how characters are typed and shown as they are typed. `pattern` states what the finished value must be, which is the part that has to travel.                                                                                                                                     |
+| Accessibility IDs                      | renderer      | `label` and `help` are the strings an accessible control needs. The `id`s tying them to inputs belong to the layer that owns the elements and their uniqueness.                                                                                                                             |
+| First-error focus                      | renderer      | `errors` is ordered by schema then rule, so the first error is the first entry. Which element takes focus is a decision only a renderer can make.                                                                                                                                           |
+| File bytes                             | host          | A `file` value is names. Bytes are a transport concern with a host-specific representation, and putting them in the document would make the document unserializable.                                                                                                                        |
+| Async validation                       | host          | Every rule here is synchronous, so `errors` stays current after every mutation. An async check is the host's attempt, reported through `invalidate` on refusal — `submit` is the commit, never the attempt.                                                                                 |
+| Validation timing and debounce         | host          | `errors` is current after every mutation, so when to _show_ it is policy over `touched` and the host's own timers rather than a mode inside the form.                                                                                                                                       |
+| Warnings and first-error-only modes    | host          | Every failure is an error and `errors` carries all of them in order, except that a field declaring a non-empty `FieldBase.message` reports its first failed named rule alone. A severity axis, or a form-wide switch that reports only the first, is display policy applied over that list. |
+| Server-error bags                      | host          | A map of field names to server messages is a loop over `invalidate`, which already holds one external failure per field and drops it when the field is refilled.                                                                                                                            |
+| Form-level validators                  | seam          | A rule about the form as a whole. `custom` already reads every answer, so the same check runs today attached to the field it would fail.                                                                                                                                                    |
+| Address lists                          | seam          | `ListField` holds free-text arrays; its `email` rule checks every address and names failures.                                                                                                                                                                                               |
+| Group-level disable                    | seam          | `disable` takes no group argument. A host expands a group from the schema in one line, and a second way to name the same set is a second thing to keep consistent.                                                                                                                          |
+| Computed fields                        | host          | A field deriving its value from siblings would be a second writer of `values` and could disagree with `fill`. The host computes and fills, so one writer stays one writer.                                                                                                                  |
+| Async and live choices                 | host          | `choices` is data in the schema. A list fetched or filtered while somebody types is the host building a new schema, which `parseForm` audits for it.                                                                                                                                        |
+| Drafts and autosave                    | host          | `values` is readable at any moment and `parseValues` reads a stored record back, so persistence is a host loop over `values` and `parseValues` with the host's own storage and cadence.                                                                                                     |
+| Undo and history                       | host          | The form holds live answers and `baseline` holds acknowledged answers. A history stack and its retention policy belong to the host.                                                                                                                                                         |
+| Schema migration                       | host          | Versioning a stored schema and moving old answers onto a new one is the host's data problem. `parseForm` and `parseValues` are the gates on each side of it.                                                                                                                                |
+| Trim and normalize                     | binding       | The form stores what it is given. Trimming, case folding, and Unicode normalization belong to the binding, and `matchesAnswer` is where a value that is blank after trimming becomes absence.                                                                                               |
+| Localization                           | host          | `FormOptions.messages` replaces a rule's copy, and `label`, `help`, and `message` are the schema author's strings. Locale selection, plurals, and message catalogs are the host's.                                                                                                          |
+| Value localization                     | binding       | A `date` value is the control's own ISO string and a `number` is a number. Reading `31/12/2026` or `1.234,5` from a person is the binding's parse, and it fills the parsed value.                                                                                                           |
+| Group and choice `meta`                | out           | `meta` is on `FieldBase` alone, because a field carrier is what the first consumer asked for. The exact guards refuse it on `FormGroup` and `FieldChoice` until one asks.                                                                                                                   |
+| Constraint-API binding                 | `src/browser` | Reflecting `required` and `minimum` onto real elements, and reading `validity` back, is binding work. It belongs where the elements are.                                                                                                                                                    |
+| `FormData` and duplicate names         | `src/browser` | Several values under one name, the submitter button, and the `FormData` encoding are host wire formats. `FormValues` holds one answer per field name by design.                                                                                                                             |
+| Browser binding                        | `src/browser` | The native binding projects an authored or markup-read (`readForm`) document, admits native submission and reset, and owns neutral validation feedback. Applications retain persistence and navigation policy.                                                                              |
+| Terminal adoption                      | terminal      | A terminal driver parking a whole form rather than one prompt belongs in the terminal package, on the same `answer` promise this document already exposes.                                                                                                                                  |
 
 ## Tests
 
 - [`tests/src/browser/FormBinding.test.ts`](../tests/src/browser/FormBinding.test.ts) covers native
   ownership, events, disabled state, feedback, focus, pending refusal, and reentrant teardown.
 - [`tests/src/browser/helpers.test.ts`](../tests/src/browser/helpers.test.ts) covers the native control
-  population and file-name boundary; [`tests/src/browser/validators.test.ts`](../tests/src/browser/validators.test.ts)
+  population, file-name boundary, `readForm`, and its label, fieldset, collection, input, and field
+  projection helpers; [`tests/src/browser/validators.test.ts`](../tests/src/browser/validators.test.ts)
   covers total native guards.
 - [`tests/src/browser/integration.test.ts`](../tests/src/browser/integration.test.ts) executes the
-  native guide example and a real keyboard/click editing and acknowledgement flow. It also drives
-  every subject of the `tests/fixtures/matrices/presentation.md` matrix against a real binding.
+  native guide examples and a real keyboard/click editing and acknowledgement flow. It also drives
+  every subject of the `tests/fixtures/matrices/presentation.md` and
+  `tests/fixtures/matrices/projection.md` matrices against real bindings and markup projections.
 
 - [`tests/guides.test.ts`](../tests/guides.test.ts) — the `## Surface` ↔ barrel bijection, the
   `FormInterface` ↔ `Form` method bijection, and the equality gate: every `Summary` cell against its
